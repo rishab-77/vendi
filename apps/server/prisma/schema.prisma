@@ -1,0 +1,168 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrgRole {
+  ADMIN
+  MEMBER
+}
+
+enum TemplateStatus {
+  PENDING
+  BUILDING
+  READY
+  FAILED
+}
+
+enum SessionStatus {
+  STARTING
+  RUNNING
+  STOPPING
+  COMPLETED
+  ERRORED
+  TIMED_OUT
+}
+
+enum SessionOutcome {
+  PR_CREATED
+  COMMITTED_TO_MAIN
+  DISCARDED
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+model User {
+  id              String         @id @default(cuid())
+  email           String         @unique
+  name            String?
+  avatarUrl       String?
+  githubId        String?        @unique
+  googleId        String?        @unique
+  encryptedApiKey String? // AES-256-GCM, Anthropic key (BYOK)
+  apiKeyIv        String?
+  apiKeyTag       String?
+  oauthAccounts   OAuthAccount[]
+  authSessions    AuthSession[]
+  memberships     OrgMember[]
+  sessions        Session[]
+  createdAt       DateTime       @default(now())
+}
+
+model OAuthAccount {
+  id                String  @id @default(cuid())
+  userId            String
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider          String
+  providerAccountId String
+  accessToken       String // encrypted
+  refreshToken      String?
+  scopes            String?
+
+  @@unique([provider, providerAccountId])
+}
+
+model AuthSession {
+  id        String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+}
+
+model Organization {
+  id                   String      @id @default(cuid())
+  name                 String
+  slug                 String      @unique
+  githubInstallationId String?
+  members              OrgMember[]
+  invites              OrgInvite[]
+  projects             Project[]
+}
+
+model OrgMember {
+  id     String       @id @default(cuid())
+  userId String
+  orgId  String
+  role   OrgRole      @default(MEMBER)
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  org    Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, orgId])
+}
+
+model OrgInvite {
+  id         String       @id @default(cuid())
+  orgId      String
+  org        Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  email      String?
+  token      String       @unique
+  role       OrgRole      @default(MEMBER)
+  expiresAt  DateTime
+  acceptedAt DateTime?
+}
+
+model Project {
+  id                    String         @id @default(cuid())
+  orgId                 String
+  org                   Organization   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name                  String
+  githubRepoFullName    String
+  githubRepoUrl         String
+  defaultBranch         String         @default("main")
+  envVars               String? // encrypted
+  contextInstructions   String?
+  startupCommands       String[]
+  requiredServices      String[]
+  allowedFilePatterns   String[] // enforced by the verifier, not just the prompt
+  testCommand           String?
+  previewPort           Int            @default(3000)
+  backendPort           Int?
+  e2bTemplateId         String?
+  templateStatus        TemplateStatus @default(PENDING)
+  maxSessionDurationMin Int            @default(60)
+  maxBudgetUsd          Float          @default(5.0)
+  sessions              Session[]
+}
+
+model Session {
+  id             String          @id @default(cuid())
+  projectId      String
+  userId         String
+  project        Project         @relation(fields: [projectId], references: [id])
+  user           User            @relation(fields: [userId], references: [id])
+  branchName     String
+  baseSha        String? // commit the sandbox cloned; verifier diffs against this
+  agentSessionId String? // Agent SDK session id, passed as `resume` on every turn
+  status         SessionStatus   @default(STARTING)
+  sandboxId      String?
+  previewUrl     String?
+  verdict        Json? // latest VerifyResult
+  totalTokensIn  Int             @default(0)
+  totalTokensOut Int             @default(0)
+  totalCostUsd   Float           @default(0)
+  outcome        SessionOutcome?
+  prUrl          String?
+  commitSha      String?
+  startedAt      DateTime        @default(now())
+  endedAt        DateTime?
+  messages       ChatMessage[]
+}
+
+model ChatMessage {
+  id         String      @id @default(cuid())
+  sessionId  String
+  session    Session     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  role       MessageRole
+  content    String // what the user sees
+  rawContent String? // original agent output, developers only
+  metadata   Json?
+  createdAt  DateTime    @default(now())
+}

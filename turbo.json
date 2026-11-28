@@ -1,0 +1,2 @@
+{ "$schema": "https://turbo.build/schema.json",
+  "tasks": { "test": {}, "typecheck": {}, "build": { "dependsOn": ["^build"] }, "dev": { "cache": false, "persistent": true } } }
