@@ -101,3 +101,20 @@ orgRouter.get("/:orgId/members", requireOrg("MEMBER"), async (_req, res) => {
 
   res.json(members);
 });
+orgRouter.get("/:orgId/workspace", requireOrg("MEMBER"), async (_req, res) => {
+  const orgId = res.locals.orgId;
+  const userId = res.locals.user.id;
+  const membership = await prisma.orgMember.findUniqueOrThrow({where:{userId_orgId:{userId,orgId}},select:{role:true}});
+  const rows = await prisma.project.findMany({
+    where:{orgId}, orderBy:{name:"asc"},
+    select:{id:true,name:true,githubRepoFullName:true, sessions:{
+      where:{status:{in:["STARTING","RUNNING","STOPPING"]}},orderBy:{startedAt:"desc"},
+      select:{id:true,userId:true,status:true}
+    }}
+  });
+  res.json({role:membership.role, projects:rows.map(({sessions,...project}) => {
+    const own = sessions.find(row => row.userId === userId);
+    const others = new Set(sessions.filter(row => row.userId !== userId && row.status === "RUNNING").map(row => row.userId));
+    return {...project, otherPeople:others.size, current:own ? {id:own.id,status:own.status} : null};
+  })});
+});
