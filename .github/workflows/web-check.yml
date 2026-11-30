@@ -1,0 +1,19 @@
+name: Check Phase 8 UI
+on:
+  push:
+    branches: [phase-8-ui-overlay]
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.2'
+      - run: npm install --ignore-scripts --workspace @vendi/web --include-workspace-root
+      - run: npm run typecheck -w @vendi/web
+      - run: npm test -w @vendi/web
+      - run: npm run build -w @vendi/web
