@@ -21,7 +21,11 @@ if ! node -e "process.exit(process.versions.node.split('.')[0] === '22' && +proc
   curl -fsSLO "https://nodejs.org/dist/v22.22.2/$archive"
   curl -fsSLO https://nodejs.org/dist/v22.22.2/SHASUMS256.txt
   grep "  $archive$" SHASUMS256.txt | sha256sum -c -
-  tar -xJf "$archive" -C /usr/local --strip-components=1
+  mkdir -p /opt/vendi-node-22
+  tar -xJf "$archive" -C /opt/vendi-node-22 --strip-components=1
+  ln -sfn /opt/vendi-node-22/bin/node /usr/local/bin/node
+  ln -sfn /opt/vendi-node-22/bin/npm /usr/local/bin/npm
+  ln -sfn /opt/vendi-node-22/bin/npx /usr/local/bin/npx
 fi`;
 const root = { user: 'root' };
 const template = Template({ fileContextPath: resolve('sandbox-template') })
@@ -30,4 +34,4 @@ const template = Template({ fileContextPath: resolve('sandbox-template') })
   .runCmd(installNode, root)
   .copy('agent', '/opt/vendi-agent')
   .runCmd('test "$(id -u)" != 0 && node -v && npm -v && node --check /opt/vendi-agent/runner.mjs', { user: 'user' });
-console.log(await Template.build(template, 'vendi-gemini-base', { onBuildLogs: defaultBuildLogger() }));
+console.log(await Template.build(template, process.env.E2B_TEMPLATE || 'vendi-gemini-base', { memoryMB: Number(process.env.E2B_MEMORY_MB || 2048), cpuCount: 2, onBuildLogs: defaultBuildLogger() }));

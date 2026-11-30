@@ -11,7 +11,7 @@ const repo = 'https://github.com/rishab-77/vendi-test-app.git';
 const prompt = 'Make the heading say Hello Vendi';
 const cwd = '/home/user/vendi-test-app';
 const allowedFilePatterns = ['index.html'];
-const sbx = await Sandbox.create('vendi-gemini-base', { timeoutMs: 20 * 60_000 });
+const sbx = await Sandbox.create(process.env.E2B_TEMPLATE || 'vendi-gemini-base', { timeoutMs: 20 * 60_000 });
 try {
   const run = (cmd: string) => sbx.commands.run(cmd, { cwd, user: 'user', timeoutMs: 180_000 });
   await sbx.commands.run('test "$(id -u)" != 0 && git clone --depth 1 ' + repo + ' ' + cwd, { user: 'user', timeoutMs: 120_000 });

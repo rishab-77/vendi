@@ -17,7 +17,7 @@ const cwd = '/home/user/vendi-test-app';
 const allowedFilePatterns = ['index.html'];
 const deps = await readFile(join(homedir(), 'Downloads', 'vendi-linux-deps.tar.gz'));
 if (createHash('sha256').update(deps).digest('hex') !== '25584e7286e030ad3bb12774609cfe044b707de853d8a4e5b1c08914a34c8d14') throw new Error('Incorrect Linux dependency archive');
-const sbx = await Sandbox.create('vendi-gemini-base', { timeoutMs: 20 * 60_000 });
+const sbx = await Sandbox.create(process.env.E2B_TEMPLATE || 'vendi-gemini-base', { timeoutMs: 20 * 60_000 });
 console.log('Sandbox ID:', sbx.sandboxId);
 try {
   const run = (cmd: string) => sbx.commands.run(cmd, { cwd, user: 'user', timeoutMs: 180_000 });

@@ -11,7 +11,7 @@ const schema = z.object({
   githubRepoUrl: z.url(), defaultBranch: z.string().min(1).optional(),
   envVars: z.record(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/), z.string()).optional(),
   allowedFilePatterns: z.array(z.string().min(1)).optional(), testCommand: z.string().nullable().optional(),
-  previewPort: port.optional(), backendPort: port.nullable().optional()
+  maxSessionDurationMin: z.number().int().min(1).max(60).optional(), previewPort: port.optional(), backendPort: port.nullable().optional()
 }).strict();
 function publicProject({ envVars, ...project }: Project) {
   return { ...project, envVars: envVars ? Object.keys(JSON.parse(decrypt(JSON.parse(envVars)))) : [] };

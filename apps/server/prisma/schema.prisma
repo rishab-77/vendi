@@ -134,6 +134,7 @@ model Project {
 }
 
 model Session {
+  expiresAt DateTime?
   id             String          @id @default(cuid())
   projectId      String
   userId         String

@@ -7,6 +7,7 @@ const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   GEMINI_API_KEY: z.string().min(1).optional(),
+  E2B_TEMPLATE: z.string().min(1).default("vendi-gemini-base"),
   E2B_API_KEY: z.string().min(1).optional(),
 });
 
