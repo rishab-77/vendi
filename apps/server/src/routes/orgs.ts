@@ -109,12 +109,18 @@ orgRouter.get("/:orgId/workspace", requireOrg("MEMBER"), async (_req, res) => {
     where:{orgId}, orderBy:{name:"asc"},
     select:{id:true,name:true,githubRepoFullName:true, sessions:{
       where:{status:{in:["STARTING","RUNNING","STOPPING"]}},orderBy:{startedAt:"desc"},
-      select:{id:true,userId:true,status:true}
+      select:{id:true,userId:true,status:true,outcome:true,publishState:true}
     }}
   });
   res.json({role:membership.role, projects:rows.map(({sessions,...project}) => {
     const own = sessions.find(row => row.userId === userId);
     const others = new Set(sessions.filter(row => row.userId !== userId && row.status === "RUNNING").map(row => row.userId));
-    return {...project, otherPeople:others.size, current:own ? {id:own.id,status:own.status} : null};
+    const retries = sessions.flatMap(row => {
+      const state = row.publishState;
+      if (row.status !== "STOPPING" || row.outcome || !state || typeof state !== "object" || Array.isArray(state)) return [];
+      if (state.userId !== userId || (state.mode !== "pr" && state.mode !== "main")) return [];
+      return [{sessionId:row.id,mode:state.mode}];
+    });
+    return {...project, retries, otherPeople:others.size, current:own ? {id:own.id,status:own.status} : null};
   })});
 });

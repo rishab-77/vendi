@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import type {Role,ShipMode} from '@vendi/shared';
 import {api,ApiError,friendly,type User,type Project,type Message,type Session} from './lib/api';
-import {banners,decision,external,terminal} from './lib/presentation';
+import {banners,decision,external,mayResume,terminal} from './lib/presentation';
 import {usePolling} from './lib/usePolling';
 
 type Action=ShipMode|'discard';
@@ -45,7 +45,10 @@ export function SessionPage({id,user,role,project}:{id:string;user:User;role:Rol
     if(pending?.id&&messages.some(m=>m.id===pending.id))setPending(null);
     if(refresh&&s&&!s.busy&&!pending)setRefresh(0);
   },[messages,pending,refresh,s]);
-  const locked=s?.status!=='RUNNING'||!!s?.busy||posting||publishing||!!pending;
+  const busy=!!s?.busy||posting||publishing||!!pending;
+  const locked=s?.status!=='RUNNING'||busy;
+  const retryMode=project.retries?.find(retry=>retry.sessionId===id)?.mode;
+  const retryAllowed=(action:Action)=>mayResume(s?.status,retryMode,action,busy,role);
   async function send(e?:FormEvent){
     e?.preventDefault();const content=draft.trim();if(!content||locked||mutation.current)return;
     mutation.current=true;setPosting(true);setDraft('');setNotice('');
@@ -55,7 +58,7 @@ export function SessionPage({id,user,role,project}:{id:string;user:User;role:Rol
     finally{mutation.current=false;if(alive.current)setPosting(false);}
   }
   async function release(action:Action){
-    setConfirm(null);if(locked||mutation.current)return;mutation.current=true;setPublishing(true);setNotice('');
+    setConfirm(null);if((locked&&!retryAllowed(action))||mutation.current)return;mutation.current=true;setPublishing(true);setNotice('');
     try{
       if(action==='discard')await api.discard(id);else await api.publish(id,action);
       const result=await api.session(id);if(alive.current)setSession(result);
@@ -82,7 +85,7 @@ export function SessionPage({id,user,role,project}:{id:string;user:User;role:Rol
       <button disabled={locked||!draft.trim()}>Send</button></form>
       {banner&&<aside className={'verdict '+verdict}><strong><span aria-hidden="true">{banner.icon} </span>{banner.text}</strong>
         {!!s?.verdict?.risks.length&&<ul>{s.verdict.risks.map((risk,i)=><li key={i}>{risk}</li>)}</ul>}</aside>}
-      <div className="actions">{(['pr','main'] as const).map(mode=>{const d=decision(verdict,mode,role,locked);return <div key={mode}><button disabled={!d.ok} aria-describedby={!d.ok?'reason-'+mode:undefined} onClick={()=>setConfirm(mode)}>{labels[mode]}</button>
+      <div className="actions">{(['pr','main'] as const).map(mode=>{const retry=retryAllowed(mode);const d=retry?{ok:true as const}:decision(verdict,mode,role,locked);return <div key={mode}><button disabled={!d.ok} aria-describedby={!d.ok?'reason-'+mode:undefined} onClick={()=>setConfirm(mode)}>{retry?(mode==='pr'?'Retry creating PR':'Retry publishing to main'):labels[mode]}</button>
         {!d.ok&&<small id={'reason-'+mode}>{d.reason}</small>}</div>;})}
         {(s?.userId===user.id||role==='ADMIN')&&<button className="quiet" disabled={locked} onClick={()=>setConfirm('discard')}>Discard</button>}</div>
       </section><section className="panel"><div className="row"><h2>Preview</h2>{preview&&<a href={preview} target="_blank" rel="noreferrer">Open in new tab ↗</a>}</div>

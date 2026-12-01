@@ -3,7 +3,7 @@ import type { Role, Verdict, ShipMode } from '@vendi/shared';
 export type User = { id:string; email:string };
 export type Org = { id:string; name:string };
 export type State = 'STARTING'|'RUNNING'|'STOPPING'|'COMPLETED'|'ERRORED'|'TIMED_OUT';
-export type Project = { id:string; name:string; githubRepoFullName:string; otherPeople:number; current:{id:string;status:State}|null };
+export type Project = { id:string; name:string; githubRepoFullName:string; otherPeople:number; retries?:{sessionId:string;mode:ShipMode}[]; current:{id:string;status:State}|null };
 export type Workspace = {role:Role; projects:Project[]};
 export type Session = {id:string; projectId:string; userId:string; status:State; busy?:boolean; statusText?:string;
   previewUrl?:string; verdict?:{verdict:Verdict; summary:string; risks:string[]}; outcome?:string; prUrl?:string; errorMessage?:string};

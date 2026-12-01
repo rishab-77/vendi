@@ -1,6 +1,6 @@
 import { describe,it,expect } from 'vitest';
 import { canShip } from '@vendi/shared';
-import { banners,decision } from './presentation';
+import { banners,decision,mayResume } from './presentation';
 describe('publishing controls',()=>{
   it('explains each verdict with a visible non-color signal',()=>{
     expect(banners.ready?.text).toBe('Looks safe to publish.');
@@ -16,4 +16,15 @@ describe('publishing controls',()=>{
           expect(decision(verdict,mode,role,false)).toEqual(canShip(verdict,mode,role));
           expect(decision(verdict,mode,role,true).ok).toBe(false);
         });
+});
+
+it('only resumes the pending publication mode while stopping and idle',()=>{
+  expect(mayResume('STOPPING','pr','pr',false,'MEMBER')).toBe(true);
+  expect(mayResume('STOPPING','main','main',false,'ADMIN')).toBe(true);
+  expect(mayResume('STOPPING','main','main',false,'MEMBER')).toBe(false);
+  expect(mayResume('STOPPING','pr','main',false,'ADMIN')).toBe(false);
+  expect(mayResume('STOPPING','pr','discard',false,'ADMIN')).toBe(false);
+  expect(mayResume('STOPPING',undefined,'pr',false,'ADMIN')).toBe(false);
+  expect(mayResume('STOPPING','pr','pr',true,'MEMBER')).toBe(false);
+  expect(mayResume('COMPLETED','pr','pr',false,'MEMBER')).toBe(false);
 });
