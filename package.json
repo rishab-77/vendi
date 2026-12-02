@@ -7,15 +7,15 @@
   ],
   "scripts": {
     "dev": "concurrently --kill-others -n server,web \"npm run dev -w @vendi/server\" \"npm run dev -w @vendi/web\"",
-    "seed:demo": "npm exec -w @vendi/server -- tsx prisma/seed.ts",
+    "seed:demo": "cd apps/server && node --import tsx prisma/seed.ts",
     "test": "npm test -w @vendi/server && npm test -w @vendi/web",
     "typecheck": "npm run typecheck -w @vendi/server && npm run typecheck -w @vendi/web"
   },
   "devDependencies": {
-    "typescript": "^5.6.0",
-    "tsx": "^4.19.0",
     "@types/node": "^22.0.0",
+    "concurrently": "^9.1.2",
+    "tsx": "^4.19.0",
     "turbo": "^2.0.0",
-    "concurrently": "^9.1.2"
+    "typescript": "^5.6.0"
   }
 }

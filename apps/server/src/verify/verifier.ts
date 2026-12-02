@@ -13,7 +13,7 @@ export interface VerifyResult {
   filesChanged: string[]; outOfScope: string[];
 }
 
-const SENSITIVE = /(^|\/)(\.env[^/]*|migrations?|(auth|payments?|billing|secrets?)(\.[^/]+)?)(\/|$)|(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?)$|^\.github\/workflows\//i;
+export const SENSITIVE = /(^|\/)(\.env[^/]*|migrations?|(auth|payments?|billing|secrets?)(\.[^/]+)?)(\/|$)|(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?)$|^\.github\/workflows\//i;
 
 export function globToRegExp(g: string): RegExp {
   let re = '';

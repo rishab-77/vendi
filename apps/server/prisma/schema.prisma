@@ -41,6 +41,7 @@ enum MessageRole {
 }
 
 model User {
+  publishingProjects Project[] @relation("ProjectPublisher")
   encryptedGithubPat String?
   id              String         @id @default(cuid())
   email           String         @unique
@@ -125,6 +126,11 @@ model Project {
   allowedFilePatterns   String[] // enforced by the verifier, not just the prompt
   testCommand           String?
   previewPort           Int            @default(3000)
+  frontendStartCommand String?
+  backendStartCommand String?
+  backendUrlEnvVar String @default("VITE_API_URL")
+  publisherUserId String?
+  publisher User? @relation("ProjectPublisher", fields: [publisherUserId], references: [id], onDelete: SetNull)
   backendPort           Int?
   e2bTemplateId         String?
   templateStatus        TemplateStatus @default(PENDING)
@@ -142,6 +148,9 @@ model Session {
   user           User            @relation(fields: [userId], references: [id])
   branchName     String
   baseSha        String? // commit the sandbox cloned; verifier diffs against this
+  idleExpiresAt DateTime?
+  errorMessage String?
+  publishState Json?
   agentSessionId String? // Agent SDK session id, passed as `resume` on every turn
   status         SessionStatus   @default(STARTING)
   sandboxId      String?

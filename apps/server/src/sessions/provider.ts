@@ -5,7 +5,8 @@ export interface SandboxHandle { id: string }
 export interface RunOptions { cwd?: string; background?: boolean; envs?: Record<string,string> }
 export interface SandboxProvider<H extends SandboxHandle> {
   create(timeoutMs: number): Promise<H>;
-  connect(id: string): Promise<H>;
+  extend(id: string, timeoutMs: number): Promise<void>;
+  connect(id: string, timeoutMs?: number): Promise<H>;
   run(handle: H, command: string, options?: RunOptions): Promise<string>;
   getHost(handle: H, port: number): string;
   kill(id: string): Promise<void>;
@@ -18,7 +19,8 @@ export const e2b: SandboxProvider<LiveHandle> = {
       apiKey: env.E2B_API_KEY, timeoutMs, network: { allowPublicTraffic: true }
     }));
   },
-  async connect(id) { return handle(await Sandbox.connect(id, { apiKey: env.E2B_API_KEY })); },
+  async extend(id, timeoutMs) { await Sandbox.setTimeout(id, timeoutMs, {apiKey: env.E2B_API_KEY}); },
+  async connect(id, timeoutMs) { return handle(await Sandbox.connect(id, { timeoutMs, apiKey: env.E2B_API_KEY })); },
   getHost(h, port) { return h.client.getHost(port); },
   async run(h, command, options = {}) {
     const opts = { cwd: options.cwd, envs: options.envs, user: 'user' };

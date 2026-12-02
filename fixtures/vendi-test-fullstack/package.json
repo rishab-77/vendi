@@ -1,0 +1,9 @@
+{
+  "name":"vendi-test-fullstack",
+  "version":"1.0.0",
+  "private":true,
+  "type":"module",
+  "scripts":{"dev":"vite","backend":"node --watch server.mjs","build":"vite build"},
+  "dependencies":{"express":"5.3.0"},
+  "devDependencies":{"vite":"8.4.0"}
+}
