@@ -27,7 +27,7 @@ sessions.get('/:id/messages',async(req,res)=>{
 });
 const publisher = publishing();
 sessions.post('/:id/publish',async(req,res)=>{
-  const {mode}=z.strictObject({mode:z.enum(['pr','main'])}).parse(req.body);
+  const {mode}=z.strictObject({mode:z.literal('pr')}).parse(req.body);
   res.json(await publisher.publish(req.params.id,res.locals.user.id,mode));
 });
 sessions.post('/:id/discard',async(req,res)=>{

@@ -1,3 +1,4 @@
+import {reviews} from "./routes/reviews.ts";
 import { sessions } from "./routes/sessions.ts";
 import { github } from "./routes/github.ts";
 import { projects } from "./routes/projects.ts";
@@ -26,4 +27,5 @@ app.use(invites);
 app.use("/orgs/:orgId/projects", projects);
 app.use("/github", github);
 app.use("/sessions", sessions);
+app.use("/orgs/:orgId/reviews",reviews);
 app.use(errorHandler);

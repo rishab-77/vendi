@@ -43,7 +43,11 @@ export async function loop(t: Turn) {
         const cause = error.cause as { code?: string } | undefined;
         console.error('[Gemini call failed]', error.name, error.message, cause?.code);
       }
-      summary = 'The model is unavailable. Please try again shortly.';
+      summary = error instanceof Error && error.name==='TimeoutError'
+        ? 'Gemini timed out after retrying. Check your connection or try a smaller change.'
+        : error instanceof Error && /^Gemini returned HTTP [0-9]{3}$/.test(error.message)
+          ? error.message+'. Check the server terminal for details.'
+          : 'The model is unavailable. Please try again shortly.';
       break;
     }
     const u=tokenUsage(reply);

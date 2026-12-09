@@ -8,7 +8,5 @@ export function canShip(verdict: Verdict, mode: ShipMode, role: Role): ShipDecis
   if (verdict === 'nothing_changed') return { ok: false, reason: 'There is nothing to publish yet.' };
   if (verdict === 'blocked') return { ok: false, reason: 'This change touched areas your team has not allowed, so it cannot be published.' };
   if (mode === 'pr') return { ok: true };
-  if (role !== 'ADMIN') return { ok: false, reason: 'Only an admin can publish directly. Create a PR instead.' };
-  if (verdict !== 'ready') return { ok: false, reason: 'A developer needs to review this before it goes live. Create a PR instead.' };
-  return { ok: true };
+  return {ok:false,reason:'Open a pull request for developer review.'};
 }

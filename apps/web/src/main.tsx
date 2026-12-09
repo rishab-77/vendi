@@ -1,9 +1,12 @@
+import {Reviews} from './Reviews';
 import {useEffect,useState,type FormEvent} from 'react';
-import {createRoot} from 'react-dom/client';
 import {api,ApiError,friendly,type User,type Org,type Workspace,type Project} from './lib/api';
 import {usePolling} from './lib/usePolling';
 import {SessionPage} from './SessionPage';
 import './style.css';
+import './studio.css';
+import './workspace.css';
+import {SyncNotice} from './SyncNotice';
 
 function Login({signedIn}:{signedIn:(u:User)=>void}) {
   const [email,setEmail]=useState(''), [pending,setPending]=useState(false), [error,setError]=useState('');
@@ -11,11 +14,11 @@ function Login({signedIn}:{signedIn:(u:User)=>void}) {
     e.preventDefault();if(pending)return;setPending(true);setError('');
     try {signedIn(await api.login(email.trim()));} catch(e){setError(friendly(e));} finally {setPending(false);}
   }
-  return <main className="login"><form onSubmit={submit}><h1>Development login</h1><label>Email address<input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label>
+  return <main className="login"><form onSubmit={submit}><span className="brand">Vendi</span><h1>Open your workspace</h1><p>Local development sign-in. Use your team’s demo email.</p><label>Email address<input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label>
     <button disabled={pending}>{pending?'Signing in…':'Sign in'}</button><p role="alert">{error}</p></form></main>;
 }
 function Settings() {
-  return <main><h1>Settings</h1><div className="cards">{(['model','github'] as const).map(kind=><Secret key={kind} kind={kind}/>)}</div></main>;
+  return <main><h1>Settings</h1><div className="cards">{(['github'] as const).map(kind=><Secret key={kind} kind={kind}/>)}</div></main>;
 }
 function Secret({kind}:{kind:'model'|'github'}) {
   const [value,setValue]=useState(''),[status,setStatus]=useState(''),[busy,setBusy]=useState(false);
@@ -26,7 +29,7 @@ function Secret({kind}:{kind:'model'|'github'}) {
   }
   const label=kind==='model'?'Model API key':'GitHub token';
   return <form className="card" onSubmit={save}><label>{label}<input type="password" autoComplete="off" required value={value} onChange={e=>setValue(e.target.value)}/></label>
-    <small>{kind==='model'?'Stores your personal key. The current agent uses the Gemini key configured on the server.':'Used for projects where you are the configured publisher.'}</small>
+    <small>{kind==='model'?'Stores your personal key. The current agent uses the Gemini key configured on the server.':'Use your own account for reviews. The PR author cannot approve their own request.'}</small>
     <button disabled={busy||!value.trim()}>Save {label.toLowerCase()}</button><span role="status">{status}</span></form>;
 }
 type Group=Org & Workspace;
@@ -40,11 +43,12 @@ function Home({user,logout}:{user:User;logout:()=>void}) {
     try{return JSON.parse(sessionStorage.getItem('vendi-session-'+user.id)||'null');}catch{return null;}
   });
   useEffect(()=>{const update=()=>setPage(location.hash);window.addEventListener('hashchange',update);return()=>window.removeEventListener('hashchange',update);},[]);
+  const [revision,retry]=useState(0);
   const pollError=usePolling(async signal=>{
     const orgs=await api.orgs(signal);
     const data=await Promise.all(orgs.map(async org=>({...org,...await api.workspace(org.id,signal)})));
     if(!signal.aborted)setGroups(data);
-  },5000);
+  },5000,true,revision);
   function enter(id:string,project:string){
     const value={id,project};sessionStorage.setItem('vendi-session-'+user.id,JSON.stringify(value));setSelection(value);location.hash='session';
   }
@@ -56,22 +60,24 @@ function Home({user,logout}:{user:User;logout:()=>void}) {
   const group=groups?.find(g=>g.projects.some(p=>p.id===selection?.project));
   const project=group?.projects.find(p=>p.id===selection?.project);
   const admin=groups?.some(g=>g.role==='ADMIN');
-  return <><header><a className="brand" href="#projects">Vendi</a><nav><a href="#projects">Projects</a>{admin&&<a href="#settings">Settings</a>}
-    <button className="quiet" onClick={async()=>{try{await api.logout();logout();}catch(e){setLogoutError(friendly(e));}}}>Log out</button></nav></header>
-    {(pollError||logoutError)?<p role="alert" className="notice">{logoutError||friendly(pollError)}</p>:null}
-    {groups===null?<main role="status">Loading workspace…</main>:page==='#settings'&&admin?<Settings/>:
-      page==='#session'&&selection&&group&&project?<SessionPage key={selection.id} id={selection.id} user={user} role={group.role} project={project}/>:
-      <main><h1>Projects</h1>{!groups.length&&<p>Your account has no workspace yet.</p>}{groups.map(g=><section key={g.id}><h2>{g.name}</h2>
+  const inSession=page==='#session'&&!!(selection&&group&&project);
+  const reconnect=()=>retry(n=>n+1);
+  return <><header><a className="brand" href="#projects">Vendi</a><nav aria-label="Workspace"><a aria-current={page==="#projects"?"page":undefined} href="#projects">Projects</a>{admin&&<a aria-current={page==="#reviews"?"page":undefined} href="#reviews">Review queue</a>}{admin&&<a aria-current={page==="#settings"?"page":undefined} href="#settings">Settings</a>}
+    <span className="identity" title={user.email}>{user.email}</span><button className="quiet" onClick={async()=>{try{await api.logout();logout();}catch(e){setLogoutError(friendly(e));}}}>Log out</button></nav></header>
+    {!inSession&&<SyncNotice workspace={pollError} action={logoutError} retry={reconnect} dismiss={()=>setLogoutError('')}/>}
+    {groups===null?<main role="status">{pollError?"Waiting for the workspace to reconnect…":"Loading workspace…"}</main>:page==='#reviews'&&admin?<main><small className="eyebrow">DEVELOPER WORKSPACE</small><h1>Review queue</h1><p>Inspect the diff, check SonarQube and approve the exact revision before merging.</p>{groups.filter(g=>g.role==='ADMIN').map(g=><section key={g.id}><h2>{g.name}</h2><Reviews org={g.id}/></section>)}</main>:page==='#settings'&&admin?<Settings/>:
+      page==='#session'&&selection&&group&&project?<SessionPage workspaceError={pollError} parentNotice={logoutError} dismissParent={()=>setLogoutError('')} retryWorkspace={reconnect} key={selection.id} id={selection.id} user={user} role={group.role} project={project}/>:
+      <main><div className="hero"><small className="eyebrow">TEAM WORKSPACE</small><h1>Projects</h1><p>Choose a repository to start editing or continue an open session.</p></div>{!groups.length&&<p>Your account has no workspace yet.</p>}{groups.map(g=><section key={g.id}><h2>{g.name}</h2>
       {!g.projects.length&&<p>No projects yet.</p>}<div className="cards">{g.projects.map(p=><article className="card" key={p.id}>
       <span className="badge">{opening===p.id?'Starting':p.current?'Session active':p.otherPeople?'In use':'Available'}</span>
       <h3>{p.name}</h3><p>{p.githubRepoFullName}</p>{p.otherPeople>0&&<p>{people(p.otherPeople)}</p>}
       {problem?.project===p.id&&<p role="alert">{problem.text}</p>}
       {p.current?<button onClick={()=>enter(p.current!.id,p.id)}>Open session</button>:
-      <button disabled={!!opening} onClick={()=>void start(p)}>{opening===p.id?'Starting… this can take a minute':problem?.project===p.id?'Retry start':'Start session'}</button>}
-      </article>)}</div></section>)}</main>}</>;
+      <button disabled={!!opening} onClick={()=>void start(p)}>{opening===p.id?'Starting… this can take a minute':problem?.project===p.id?'Retry start':'Edit project →'}</button>}
+      {!!p.recent?.length&&<><h4>Your recent requests</h4>{p.recent.map(r=><p key={r.id}><a href={r.prUrl} target="_blank" rel="noreferrer">#{r.prUrl.split('/').pop()} · {r.outcome==='COMMITTED_TO_MAIN'?'Merged':'View review and feedback'}</a></p>)}</>}</article>)}</div></section>)}</main>}</>;
 }
 export const people=(n:number)=>n+' other '+(n===1?'person is':'people are')+' working on this project right now.';
-function App(){
+export function App(){
   const [user,setUser]=useState<User|null|undefined>(undefined),[error,setError]=useState(''),[attempt,setAttempt]=useState(0);
   useEffect(()=>{
     const ac=new AbortController();
@@ -84,4 +90,3 @@ function App(){
   if(!user)return <Login signedIn={u=>{location.hash='projects';setUser(u);}}/>;
   return <Home key={user.id} user={user} logout={()=>{location.hash='login';setUser(null);}}/>;
 }
-createRoot(document.getElementById('root')!).render(<App/>);

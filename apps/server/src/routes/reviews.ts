@@ -1,0 +1,66 @@
+import {canMerge} from '../publish/reviewPolicy.ts';
+import {Router} from 'express';
+import {Octokit} from '@octokit/rest';
+import {z} from 'zod';
+import {prisma} from '../lib/prisma.ts';
+import {decrypt} from '../lib/crypto.ts';
+import {requireAuth} from '../middleware/requireAuth.ts';
+import {requireOrg} from '../middleware/requireOrg.ts';
+import {HttpError} from '../middleware/errorHandler.ts';
+
+export const reviews=Router({mergeParams:true});
+reviews.use(requireAuth,requireOrg('ADMIN'));
+reviews.get('/',async (_,res)=>{
+  res.json(await prisma.session.findMany({
+    where:{project:{orgId:res.locals.orgId},prUrl:{not:null}},
+    select:{id:true,prUrl:true,outcome:true,user:{select:{email:true}},project:{select:{name:true}}},
+    orderBy:{startedAt:'desc'}
+  }));
+});
+reviews.route('/:id').get(handle).post(handle);
+async function handle(req:import('express').Request,res:import('express').Response){
+  const userId=res.locals.user.id;
+  const s=await prisma.session.findFirst({where:{id:String(req.params.id),project:{orgId:res.locals.orgId}},include:{project:true}});
+  if(!s?.prUrl)throw new HttpError(404,'Request unavailable');
+  const account=await prisma.user.findUniqueOrThrow({where:{id:userId}});
+  if(!account.encryptedGithubPat)throw new HttpError(409,'Connect your own GitHub reviewer token first.');
+  const api=new Octokit({auth:decrypt(JSON.parse(account.encryptedGithubPat)),log:{debug(){},info(){},warn(){},error(){}}});
+  const [owner,repo]=s.project.githubRepoFullName.split('/');
+  const pull_number=Number(s.prUrl.split('/').pop());
+  const key={owner,repo,pull_number};
+  if(s.prUrl!=='https://github.com/'+owner+'/'+repo+'/pull/'+pull_number)throw new HttpError(409,'Repository changed.');
+  try{
+    const {data:p}=await api.pulls.get(key);
+    const sha=p.head.sha;
+    if(p.base.ref!=='main'||p.head.ref!==s.branchName||p.head.repo?.full_name!==p.base.repo.full_name)
+      throw new HttpError(409,'Unexpected source or target branch. Review on GitHub.');
+    const [{data:me},files,votes,{data:runs}]=await Promise.all([
+      api.users.getAuthenticated(),api.paginate(api.pulls.listFiles,key),api.paginate(api.pulls.listReviews,key),
+      api.actions.listWorkflowRunsForRepo({owner,repo,head_sha:sha,event:'pull_request',per_page:100})
+    ]);
+    const run=runs.workflow_runs.find(r=>r.path==='.github/workflows/vendi-quality.yml'&&r.head_branch===p.head.ref&&r.pull_requests?.some(q=>q.number===pull_number));
+    const quality=run?.status==='completed'?run.conclusion:'pending';
+    const vote=votes.filter(v=>v.user?.id===me.id&&['APPROVED','CHANGES_REQUESTED','DISMISSED'].includes(v.state)).at(-1);
+    const approved=vote?.state==='APPROVED'&&vote.commit_id===sha;
+    const eligible=p.state==='open'&&!p.draft&&s.userId!==userId&&p.user?.id!==me.id;
+    if(req.method==='GET'){
+      res.json({title:p.title,sha,quality,approved,eligible,status:p.merged?'merged':p.state,check:run?.html_url,files:files.map(f=>({name:f.filename,patch:f.patch}))});
+      return;
+    }
+    const body=z.object({sha:z.string(),action:z.enum(['approve','changes','merge']),note:z.string().trim().max(5000)}).parse(req.body);
+    if(!eligible||sha!==body.sha)throw new HttpError(409,'Refresh the request. A different developer must review the current revision.');
+    if(body.action==='merge'){
+        if(!canMerge(eligible,sha,body.sha,approved,quality))throw new HttpError(409,'Approval and a passing SonarQube run are required.');
+      const result=await api.pulls.merge({...key,sha});
+      if(!result.data.merged)throw new HttpError(409,'GitHub blocked this merge.');
+      await prisma.session.update({where:{id:s.id},data:{outcome:'COMMITTED_TO_MAIN',commitSha:result.data.sha}});
+    }else{
+      if(body.action==='changes'&&!body.note)throw new HttpError(400,'Explain what should change.');
+      await api.pulls.createReview({...key,commit_id:sha,event:body.action==='approve'?'APPROVE':'REQUEST_CHANGES',body:body.note||'Reviewed in Vendi'});
+    }
+    res.sendStatus(204);
+  }catch(e){
+    if(e instanceof HttpError)throw e;
+    throw new HttpError(502,'GitHub could not complete this action. Refresh and check permissions and branch rules.');
+  }
+}

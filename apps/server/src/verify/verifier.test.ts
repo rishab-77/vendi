@@ -67,7 +67,7 @@ test('glob matching', () => {
   assert.ok(!globToRegExp('src/**').test('index.html'));
 });
 test('canShip policy matrix', () => {
-  assert.equal(canShip('ready', 'main', 'ADMIN').ok, true);
+  assert.equal(canShip('ready', 'main', 'ADMIN').ok, false);
   assert.equal(canShip('ready', 'main', 'MEMBER').ok, false);
   assert.equal(canShip('needs_dev_review', 'main', 'ADMIN').ok, false);
   assert.equal(canShip('needs_dev_review', 'pr', 'MEMBER').ok, true);

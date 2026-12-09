@@ -1,1 +1,21 @@
 :root{font-family:Inter,system-ui,sans-serif;color:#202c2d;background:#f5f6f2;font-size:16px}*{box-sizing:border-box}body{margin:0}header,main{max-width:1440px;margin:auto;padding:1.4rem clamp(1rem,4vw,4rem)}header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #cfd8d2}nav,.row{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}.row{justify-content:space-between}a{color:#165c4b;text-underline-offset:.2em}.brand{font-size:1.55rem;color:#193e32;font-weight:750;text-decoration:none}h1{font-size:clamp(2rem,4vw,3rem);letter-spacing:-.04em}h2,h3{margin:.5rem 0 1rem}button,.button{font:inherit;padding:.65rem 1rem;color:#fff;background:#185c4b;border:1px solid transparent;border-radius:6px;cursor:pointer}.quiet{background:transparent;border-color:#87988f;color:#244d42}button:disabled{background:#e2e6e1;color:#515951;cursor:default}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #176ac2;outline-offset:3px}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:1rem}.card,.panel,.login form,dialog{background:white;border:1px solid #cfdbd1;border-radius:10px;padding:1.3rem}.badge{display:inline-block;background:#e3eee8;border-radius:4px;padding:.2rem .55rem;margin-bottom:.8rem;font-size:.85rem}.login{max-width:30rem;margin:8vh auto}label,small{display:block}small{margin:.45rem 0;color:#495550}input,textarea{display:block;width:100%;margin:.4rem 0 1rem;padding:.65rem;font:inherit;border:1px solid #86958c;border-radius:5px}textarea{resize:vertical}.session{display:grid;grid-template-columns:minmax(19rem,2fr) minmax(0,3fr);gap:1rem}.messages{max-height:46vh;overflow:auto}.messages article{border-left:3px solid #91aca0;padding:.4rem .7rem;margin:.6rem 0}.messages p{white-space:pre-wrap;overflow-wrap:anywhere;margin:.3rem 0}.messages .mine{background:#f0f4f1}.actions{margin-top:1.4rem;display:grid;gap:.6rem}.actions .quiet{justify-self:start}.verdict{margin-top:1rem;padding:.8rem;border-radius:5px}.ready{background:#dbefe2}.needs_dev_review{background:#fff1ca}.blocked{background:#ffe5db}iframe{width:100%;height:68vh;display:block;margin-top:.8rem;border:1px solid #cbd8cd;border-radius:4px}dialog{max-width:min(28rem,92vw)}dialog::backdrop{background:#14291f70}[role=alert]{color:#9b3325}@media(max-width:800px){.session{grid-template-columns:1fr}iframe{height:55vh}}
+:root{background:#f4f6fa;color:#18263c}
+header{background:white;gap:1rem;flex-wrap:wrap;border-color:#dbe1eb}
+.brand:before{content:'V';display:inline-grid;place-items:center;background:#264ed1;color:white;border-radius:10px;width:38px;height:38px;margin-right:10px}
+.brand,a{color:#2445aa}nav a{text-decoration:none;font-weight:600}nav a:hover{text-decoration:underline}
+.hero{background:linear-gradient(115deg,#112545,#253e85);color:white;padding:clamp(1.4rem,4vw,3.4rem);border-radius:20px;margin-bottom:2rem}
+.hero h1{margin:.55rem 0}.hero p{color:#e1eaff;line-height:1.6}.eyebrow{font-size:.74rem;font-weight:750;letter-spacing:.14em}
+.card,.panel,.login form{border:1px solid #d9e0ed;border-radius:16px;box-shadow:0 5px 18px #172e5508}
+button:not(.quiet):not(:disabled),.button{background:#264ed1;border-radius:9px}
+button:not(:disabled):hover{filter:brightness(.9)}
+select{display:block;width:100%;font:inherit;padding:.7rem;border:1px solid #8798ae;border-radius:8px;background:white;color:inherit}
+input[type=color]{height:48px;padding:4px}
+.desk{display:grid;grid-template-columns:minmax(200px,1fr) minmax(0,3fr);gap:1.5rem}
+.desk .ticket:not(:disabled){background:white;color:#183358}
+.ticket{display:block;text-align:left;width:100%;border:1px solid #cad5e5;margin-bottom:.6rem;overflow-wrap:anywhere}
+.ticket small{display:block;margin-top:.4rem}.ticket[aria-pressed=true]{outline:2px solid #264ed1}
+.checks{background:#edf2ff;padding:1rem;border-radius:10px;margin:1rem 0}
+summary{cursor:pointer;padding:.8rem;background:#edf1f7;overflow-wrap:anywhere}
+pre{overflow:auto;max-height:32rem;line-height:1.65;background:#142136;color:#eef4ff;padding:1rem}
+.add{color:#92efbd}.remove{color:#ffacac}
+@media(max-width:740px){.desk{grid-template-columns:minmax(0,1fr)}nav{gap:.7rem}}

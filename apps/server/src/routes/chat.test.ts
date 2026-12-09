@@ -37,7 +37,7 @@ test('chat routes protect private fields, enforce membership, cursor, overlap an
     assert.deepEqual(Object.keys(visible).sort(),['content','createdAt','id','role']);
     assert.deepEqual(await (await get('/messages?after='+saved.id)).json(),[]);
     assert.equal((await send('x'.repeat(4001))).status,400);
-    assert.equal((await send('hello')).status,202);
+    assert.equal((await send(JSON.stringify({kind:'text',from:'Hello',to:'Welcome'}))).status,202);
     assert.equal((await send('second')).status,409);
     assert.equal((await (await get('')).json()).busy,true);
     release();
@@ -45,23 +45,9 @@ test('chat routes protect private fields, enforce membership, cursor, overlap an
     assert.equal((await (await get('')).json()).busy,false);
     const transcript=await (await get('/messages')).text();
     assert.doesNotMatch(transcript,/rawContent|metadata|private diagnostic/);
-    const prior={verdict:'ready',summary:'Prior reviewed edit',risks:[]};
-    await prisma.session.update({where:{id:s.id},data:{verdict:prior}});
-    t.mock.method(e2b,'connect',async()=>({id:'fake',client:{commands:{run:async()=>({exitCode:0,stdout:'c'.repeat(40)})}}}));
-    let modelCalls=0;
-    const realFetch=globalThis.fetch;
-    t.mock.method(globalThis,'fetch',async(input:Parameters<typeof fetch>[0],init?:RequestInit)=>{
-      if(!String(input).startsWith('https://generativelanguage.googleapis.com/'))return realFetch(input,init);
-      modelCalls++;
-      return Response.json({candidates:[{content:{role:'model',parts:[{text:'The app serves a greeting.'}]}}],usageMetadata:{totalTokenCount:3}});
-    });
-    assert.equal((await send('Summarize the app')).status,202);
-    for(let i=0;i<100 && (await (await get('')).json()).busy;i++)await new Promise(r=>setTimeout(r,10));
-    assert.deepEqual((await (await get('')).json()).verdict,prior);
-    assert.equal((await (await get('/messages')).json()).at(-1).content,'The app serves a greeting.');
-    assert.equal(modelCalls,1);
-    await prisma.session.update({where:{id:s.id},data:{totalTokensIn:40}});
-    assert.equal((await send('again')).status,409);
+    assert.equal((await send('Add a theme toggle')).status,202);
+    for(let i=0;i<60 && (await (await get('')).json()).busy;i++) await new Promise(r=>setTimeout(r,10));
+    assert.equal((await send(JSON.stringify({kind:'shell',command:'echo'}))).status,400);
   }finally{
     release();server.close();
     await prisma.chatMessage.deleteMany({where:{sessionId:s.id}});

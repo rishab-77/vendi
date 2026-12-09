@@ -46,8 +46,8 @@ export async function verify(i: VerifyInput): Promise<VerifyResult> {
   if (files.some(f => SENSITIVE.test(f))) risks.push('This touches a sensitive area (security, payments, or configuration).');
   if (tests === 'failed') risks.push('Automated checks failed.');
 
-  let matches = false, summary = 'The change could not be independently reviewed.';
-  if (!i.critic) risks.push('No independent review was run.');
+  let matches = false, summary = 'Changes prepared for developer review.';
+  if (!i.critic) risks.push('A developer must review the pull request before merging.');
   else {
     try {
       const diff = (await sh(`git diff --cached ${i.baseSha}`)).stdout.slice(0, 12000);

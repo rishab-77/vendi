@@ -1,0 +1,116 @@
+:root {
+  color: #18233a;
+  background: #f3f5f9;
+}
+
+header {
+  max-width: none;
+  min-height: 64px;
+  padding: 10px max(24px, calc((100% - 1450px) / 2));
+  background: #fff;
+  border-color: #dde4ef;
+}
+
+header .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: #18233a;
+  font-size: 1.3rem;
+}
+
+header .brand::before {
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+header nav {
+  gap: 6px;
+  font-size: .875rem;
+}
+
+header nav a, header button {
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+
+header nav a { color: #475773; }
+
+header nav a[aria-current="page"] {
+  background: #edf2ff;
+  color: #2145b8;
+}
+
+.identity {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: 0 10px;
+  color: #52617b;
+  font-size: .8rem;
+}
+
+.login form {
+  padding: clamp(24px, 4vw, 40px);
+  border-radius: 20px;
+}
+
+.login h1 {
+  font-size: 2rem;
+  margin: 20px 0 8px;
+}
+
+.login p {
+  color: #52617b;
+  line-height: 1.5;
+}
+
+.login [role="alert"]:empty { display: none; }
+
+.hero {
+  background: #182a4f;
+  border-radius: 16px;
+  padding: clamp(22px, 4vw, 38px);
+}
+
+.hero .eyebrow { color: #c3d1f2; }
+
+main > section > h2 {
+  margin-top: 24px;
+  font-size: 1.125rem;
+}
+
+.cards > article { overflow-wrap: anywhere; }
+
+.syncNotice {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  color: #702a16;
+  background: #fff5ec;
+  border: 1px solid #f2d1ba;
+  border-radius: 10px;
+  font-size: .875rem;
+  line-height: 1.45;
+}
+
+header + .syncNotice {
+  margin: 16px max(24px, calc((100% - 1450px) / 2)) 0;
+}
+
+.syncNotice strong { display: block; margin-bottom: 3px; }
+.syncNotice small { margin: 3px 0 0; color: #704130; }
+.syncNotice button { flex-shrink: 0; font-size: .8rem; color: inherit; border-color: #bf866c; }
+
+@media (max-width: 640px) {
+  header { padding: 10px 16px; }
+  header nav a, header button { padding: 7px 9px; }
+  .identity { display: none; }
+  .syncNotice { flex-wrap: wrap; }
+}

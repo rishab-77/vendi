@@ -25,7 +25,6 @@ test('publish authorization, exclusive claim, retry, sensitive files, merge fall
       },
       exec:async(cmd)=>({exitCode:0,stdout:cmd.includes('name-only')?filename:'fixture'})
     }),
-    critic:()=>async()=>({matchesRequest:matches,summary:'Reviewed',risks:[]}),
     push:async p=>{assert.equal(p.token,secret);pushes++;if(fail)throw new Error(secret);},
     github:()=>({head:async()=>null,pull:async()=>{if(denyPull)throw new Error(secret);return {number:1,url:'https://github.com/test/demo/pull/1'};},merge:async()=>null}),
     kill:async()=>{kills++;}
@@ -45,15 +44,15 @@ test('publish authorization, exclusive claim, retry, sensitive files, merge fall
     matches=true;
     const two=await start();
     fail=true;
-    await assert.rejects(service.publish(two.id,admin.id,'main'),(e:Error)=>!e.message.includes(secret));
+    await assert.rejects(service.publish(two.id,admin.id,'pr'),(e:Error)=>!e.message.includes(secret));
     assert.equal((await prisma.session.findUniqueOrThrow({where:{id:two.id}})).status,'RUNNING');
     fail=false;denyPull=true;
-    await assert.rejects(service.publish(two.id,admin.id,'main'),{status:502});
+    await assert.rejects(service.publish(two.id,admin.id,'pr'),{status:502});
     const afterPush=pushes;
     denyPull=false;
-    const fallback=await service.publish(two.id,admin.id,'main');
+    const fallback=await service.publish(two.id,admin.id,'pr');
     assert.equal(fallback.outcome,'PR_CREATED');
-    assert.equal(fallback.errorMessage,'Merge blocked by repository rules');
+    assert.equal(fallback.errorMessage,null);
     assert.equal(pushes,afterPush);
     const three=await start();
     filename='.env.local';

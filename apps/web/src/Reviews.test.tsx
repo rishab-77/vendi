@@ -1,0 +1,20 @@
+// @vitest-environment jsdom
+import {it,expect,vi} from 'vitest';
+import {render,fireEvent,screen,cleanup} from '@testing-library/react';
+import {Reviews} from './Reviews';
+it('shows the diff and keeps merge disabled until the approved revision passes',async()=>{
+ let quality='pending';
+ vi.stubGlobal('fetch',async(path:string)=>Response.json(path.endsWith('/reviews')?
+ [{id:'s',prUrl:'https://github.com/example/demo/pull/3',user:{email:'member@example.test'},project:{name:'Demo'}}]:
+ {title:'Change heading',sha:'abcdef123',status:'open',quality,approved:true,eligible:true,files:[{name:'index.html',patch:'+Welcome'}]}));
+ try{
+  render(<Reviews org="team"/>);
+  fireEvent.click(await screen.findByText(/Demo · #3/));
+  await screen.findByText('+Welcome');
+  expect((screen.getByText('Merge into main') as HTMLButtonElement).disabled).toBe(true);
+  quality='success';
+  fireEvent.click(screen.getByText('Refresh'));
+  await screen.findByText('SonarQube · success');
+  expect((screen.getByText('Merge into main') as HTMLButtonElement).disabled).toBe(false);
+ }finally{cleanup();vi.unstubAllGlobals()}
+});

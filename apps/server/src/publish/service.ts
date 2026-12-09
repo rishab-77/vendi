@@ -3,14 +3,11 @@ import {canShip,type ShipMode} from '@vendi/shared';
 import {z} from 'zod';
 import {prisma} from '../lib/prisma.ts';
 import {decrypt} from '../lib/crypto.ts';
-import {env} from '../config/env.ts';
 import {HttpError} from '../middleware/errorHandler.ts';
 import {e2b} from '../sessions/provider.ts';
 import {activityWindow} from '../sessions/preview.ts';
 import {reserve,release} from '../sessions/actions.ts';
 import {workspace,workspaceTools} from '../agent/workspace.ts';
-import {generate} from '../agent/gemini.ts';
-import {makeCritic} from '../verify/critic.ts';
 import {verify,type Exec} from '../verify/verifier.ts';
 import {githubClient} from './github.ts';
 import {checkFiles,pushCommit} from './git.ts';
@@ -29,7 +26,7 @@ const defaults={
       run:(cmd:string,envs?:Record<string,string>)=>e2b.run(box,cmd,{cwd:workspace,envs})
     };
   },
-  critic:makeCritic, push:pushCommit, github:githubClient,
+  push:pushCommit, github:githubClient,
   kill:(id:string)=>e2b.kill(id)
 };
 export function publishing(deps=defaults) {
@@ -63,7 +60,7 @@ export function publishing(deps=defaults) {
     try {
       const {s,m}=await authorized(id,userId);
       const p=s.project;
-      if(mode==='main'&&m.role!=='ADMIN')throw new HttpError(403,'Only an admin can publish directly.');
+      if(mode!=='pr')throw new HttpError(403,'Use the developer review queue.');
       const resume=s.status==='STOPPING' && !!s.publishState && !s.outcome;
       if(!s.sandboxId||!s.baseSha||!s.expiresAt||(!resume && s.status!=='RUNNING'))throw new HttpError(409,'Session unavailable for publishing');
       const mark={stage:'verify',userId,mode};
@@ -103,10 +100,7 @@ export function publishing(deps=defaults) {
             if(cmd!==p.testCommand&&r.exitCode)throw new Error('Git verification failed');
             return r;
           };
-          const report=await verify({exec,cwd:workspace,baseSha:base,request,allowedFilePatterns:p.allowedFilePatterns,testCmd:p.testCommand??undefined,
-            critic:deps.critic(generate,env.MAX_TOKENS_PER_SESSION-s.totalTokensIn-s.totalTokensOut,async(input,output)=>{
-              await prisma.session.update({where:{id},data:{totalTokensIn:{increment:input},totalTokensOut:{increment:output}}});
-            })});
+          const report=await verify({exec,cwd:workspace,baseSha:base,request,allowedFilePatterns:p.allowedFilePatterns,testCmd:p.testCommand??undefined});
           await prisma.session.update({where:{id},data:{verdict:{...report}}});
           const decision=canShip(report.verdict,mode,m.role);
           if(!decision.ok)throw new HttpError(403,decision.reason);
@@ -137,9 +131,7 @@ export function publishing(deps=defaults) {
       }
       rollback=false;
       const pr=await api.pull(s.branchName,state.target,state.title,state.body);
-      const merged=mode==='main'?await api.merge(pr.number,state.sha):null;
-      return await complete(id,s.sandboxId,{outcome:merged?'COMMITTED_TO_MAIN':'PR_CREATED',prUrl:pr.url,commitSha:merged||state.sha,
-        errorMessage:mode==='main'&&!merged?'Merge blocked by repository rules':null});
+      return await complete(id,s.sandboxId,{outcome:'PR_CREATED',prUrl:pr.url,commitSha:state.sha,errorMessage:null});
     }catch(e){
       if(rollback)await prisma.session.updateMany({where:{id,status:'STOPPING',outcome:null},data:{status:'RUNNING',publishState:Prisma.DbNull}});
       if(e instanceof HttpError)throw e;

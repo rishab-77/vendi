@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-export function usePolling(fn:(signal:AbortSignal)=>Promise<void>, ms:number, enabled=true) {
+export function usePolling(fn:(signal:AbortSignal)=>Promise<void>, ms:number, enabled=true, revision=0) {
   const latest = useRef(fn);
   const [error,setError] = useState<unknown>(null);
   useLayoutEffect(()=>{latest.current=fn;},[fn]);
@@ -29,6 +29,6 @@ export function usePolling(fn:(signal:AbortSignal)=>Promise<void>, ms:number, en
     document.addEventListener('visibilitychange',visibility);
     void tick();
     return ()=>{closed=true;pause();document.removeEventListener('visibilitychange',visibility);};
-  },[enabled,ms]);
+  },[enabled,ms,revision]);
   return error;
 }

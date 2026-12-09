@@ -112,6 +112,7 @@ orgRouter.get("/:orgId/workspace", requireOrg("MEMBER"), async (_req, res) => {
       select:{id:true,userId:true,status:true,outcome:true,publishState:true}
     }}
   });
+  const recent=await prisma.session.findMany({where:{userId,project:{orgId},prUrl:{not:null}},select:{id:true,projectId:true,prUrl:true,outcome:true},orderBy:{startedAt:'desc'},take:30});
   res.json({role:membership.role, projects:rows.map(({sessions,...project}) => {
     const own = sessions.find(row => row.userId === userId);
     const others = new Set(sessions.filter(row => row.userId !== userId && row.status === "RUNNING").map(row => row.userId));
@@ -121,6 +122,6 @@ orgRouter.get("/:orgId/workspace", requireOrg("MEMBER"), async (_req, res) => {
       if (state.userId !== userId || (state.mode !== "pr" && state.mode !== "main")) return [];
       return [{sessionId:row.id,mode:state.mode}];
     });
-    return {...project, retries, otherPeople:others.size, current:own ? {id:own.id,status:own.status} : null};
+    return {...project, recent:recent.filter(r=>r.projectId===project.id).slice(0,3), retries, otherPeople:others.size, current:own ? {id:own.id,status:own.status} : null};
   })});
 });
