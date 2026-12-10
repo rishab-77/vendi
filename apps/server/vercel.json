@@ -1,0 +1,5 @@
+{
+  "framework": "express",
+  "regions": ["sin1"],
+  "buildCommand": "npx prisma generate"
+}

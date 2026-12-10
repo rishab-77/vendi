@@ -9,7 +9,10 @@ import { errorHandler } from "./middleware/errorHandler.ts";
 import { authRouter } from "./routes/auth.ts";
 import { apiKeyRouter } from "./routes/apiKey.ts";
 import { orgRouter } from "./routes/orgs.ts";
+import { prisma } from "./lib/prisma.ts";
+
 export const app = express();
+export default app;
 
 app.use(express.json());
 
@@ -18,6 +21,17 @@ app.use("/auth", authRouter);
 app.get("/health", (_req, res) => {
   res.status(200).json({ ok: true });
 });
+app.locals.checkDatabase = () => prisma.user.findFirst({ select: { id: true } });
+app.get("/health/db", async (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  try {
+    await app.locals.checkDatabase();
+    res.json({ ok: true });
+  } catch {
+    res.status(503).json({ ok: false });
+  }
+});
+
 app.use("/users/api-key", apiKeyRouter);
 
 app.use("/orgs", orgRouter);

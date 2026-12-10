@@ -14,7 +14,7 @@ const loginBody = z.object({
 }).strict();
 
 authRouter.post("/dev-login", async (req, res) => {
-  if (env.NODE_ENV === "production") {
+  if (env.NODE_ENV === "production" || process.env.VERCEL === "1") {
     throw new HttpError(404, "Route unavailable");
   }
 
