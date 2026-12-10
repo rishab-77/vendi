@@ -1,4 +1,4 @@
-import { Sandbox, CommandExitError, NotFoundError } from 'e2b';
+import { Sandbox, CommandExitError, NotFoundError } from '../lib/e2b.ts';
 import { env } from '../config/env.ts';
 
 export interface SandboxHandle { id: string }

@@ -1,4 +1,4 @@
-import { CommandExitError, type Sandbox } from 'e2b';
+import { CommandExitError, type Sandbox } from '../lib/e2b.ts';
 import { randomUUID } from 'node:crypto';
 import type { Exec } from '../verify/verifier.ts';
 import type { ToolIO } from './tools.ts';
