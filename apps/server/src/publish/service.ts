@@ -103,7 +103,7 @@ export function publishing(deps=defaults) {
           const report=await verify({exec,cwd:workspace,baseSha:base,request,allowedFilePatterns:p.allowedFilePatterns,testCmd:p.testCommand??undefined});
           await prisma.session.update({where:{id},data:{verdict:{...report}}});
           const decision=canShip(report.verdict,mode,m.role);
-          if(!decision.ok)throw new HttpError(403,decision.reason);
+          if (decision.ok === false) throw new HttpError(403,decision.reason);
           const files=(await box.run('git diff --cached --no-renames --name-only -z '+base)).split('\0').filter(Boolean);
           checkFiles(files,p.allowedFilePatterns);
           if((await box.run('git add -A && git write-tree')).trim()!==tree)throw new HttpError(409,'Files changed during review. Retry publishing.');
