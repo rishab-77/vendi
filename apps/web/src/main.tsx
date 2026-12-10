@@ -93,7 +93,7 @@ function Home({user,logout}:{user:User;logout:()=>void}) {
     {groups===null?<main role="status">{pollError?"Waiting for the workspace to reconnect…":"Loading workspace…"}</main>:page==='#reviews'&&admin?<main><small className="eyebrow">DEVELOPER WORKSPACE</small><h1>Review queue</h1><p>Inspect the diff, check SonarQube and approve the exact revision before merging.</p>{groups.filter(g=>g.role==='ADMIN').map(g=><section key={g.id}><h2>{g.name}</h2><Reviews org={g.id}/></section>)}</main>:page==='#settings'&&admin?<Settings/>:
       page==='#session'&&selection&&group&&project?<SessionPage workspaceError={pollError} parentNotice={logoutError} dismissParent={()=>setLogoutError('')} retryWorkspace={reconnect} key={selection.id} id={selection.id} user={user} role={group.role} project={project}/>:
       <main><div className="hero"><small className="eyebrow">TEAM WORKSPACE</small><h1>Projects</h1><p>Choose a repository to start editing or continue an open session.</p></div>{!groups.length&&<NewWorkspace created={reconnect}/>}{groups.map(g=><section key={g.id}><h2>{g.name}</h2>
-      {!g.projects.length&&<p>No projects yet.</p>}<div className="cards">{g.projects.map(p=><article className="card" key={p.id}>
+      {g.role==='ADMIN'?<ConnectRepository group={g} refresh={reconnect}/>:!g.projects.length&&<p>Ask a workspace admin to connect your first repository.</p>}<div className="cards">{g.projects.map(p=><article className="card" key={p.id}>
       <span className="badge">{opening===p.id?'Starting':p.current?'Session active':p.otherPeople?'In use':'Available'}</span>
       <h3>{p.name}</h3><p>{p.githubRepoFullName}</p>{p.otherPeople>0&&<p>{people(p.otherPeople)}</p>}
       {problem?.project===p.id&&<p role="alert">{problem.text}</p>}
@@ -115,4 +115,57 @@ export function App(){
   if(!user && !import.meta.env.DEV)return <GitHubLogin/>;
   if(!user)return <Login signedIn={u=>{location.hash='projects';setUser(u);}}/>;
   return <Home key={user.id} user={user} logout={()=>{location.hash='login';setUser(null);}}/>;
+}
+
+type Repository = {id:number;fullName:string;url:string;defaultBranch:string;private:boolean};
+
+export function ConnectRepository({group,refresh}:{group:Group;refresh:()=>void}){
+  const [repos,setRepos]=useState<Repository[]|null>(null);
+  const [query,setQuery]=useState('');
+  const [selected,select]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [error,fail]=useState('');
+  const [notice,notify]=useState('');
+  const available=repos?.filter(r=>!group.projects.some(p=>p.githubRepoFullName===r.fullName)
+    &&r.fullName.toLowerCase().includes(query.trim().toLowerCase()));
+  const repo=available?.find(r=>r.fullName===selected);
+
+  async function load(){
+    setBusy(true);fail('');notify('');select('');setQuery('');
+    try{setRepos(await request<Repository[]>('/github/repos'))}
+    catch(e){fail(friendly(e))}
+    finally{setBusy(false)}
+  }
+  async function connect(){
+    if(!repo||busy)return;
+    setBusy(true);fail('');
+    try{
+      await request('/orgs/'+encodeURIComponent(group.id)+'/projects','POST',{
+        name:repo.fullName.split('/')[1],githubRepoFullName:repo.fullName,
+        githubRepoUrl:repo.url,defaultBranch:repo.defaultBranch,
+        allowedFilePatterns:['index.html','src/**','README.md'],
+        previewPort:5173,testCommand:'npm run build'
+      });
+      setRepos(null);notify(repo.fullName+' connected. Choose Edit project to start.');refresh();
+    }catch(e){fail(friendly(e))}
+    finally{setBusy(false)}
+  }
+  return <div style={{marginBottom:'1.5rem'}}>
+    {repos===null?<button disabled={busy} onClick={load}>{busy?'Loading repositories…':'Connect repository'}</button>:
+      <section className="card" style={{maxWidth:560}}>
+        <h3>Connect a GitHub repository</h3>
+        <p>Choose a trusted Vite project to share with everyone in {group.name}. Your account will publish its pull requests.</p>
+        <label>Search repositories<input type="search" value={query} disabled={busy} onChange={e=>{setQuery(e.target.value);select('')}}/></label>
+        <label>Repository<select value={repo?.fullName??''} disabled={busy} onChange={e=>select(e.target.value)}>
+          <option value="">Choose a repository</option>
+          {available?.map(r=><option key={r.id} value={r.fullName}>{r.fullName}{r.private?' · Private':''}</option>)}
+        </select></label>
+        {!available?.length&&<p>No matching unconnected repositories. Check your search and GitHub token access.</p>}
+        {repo&&<p>Branch <strong>{repo.defaultBranch}</strong> · Preview port 5173 · Check with npm run build. Editable files include index.html, README.md and files under src/.</p>}
+        <button disabled={!repo||busy} onClick={connect}>{busy?'Connecting…':'Add project'}</button>{' '}
+        <button disabled={busy} onClick={()=>{setRepos(null);fail('')}}>Cancel</button>
+      </section>}
+    {error&&<p role="alert">{error} <a href="#settings">Check settings</a></p>}
+    {notice&&<p role="status">{notice}</p>}
+  </div>
 }
