@@ -1,5 +1,7 @@
 {
   "framework": "express",
-  "regions": ["sin1"],
-  "buildCommand": "npx prisma generate"
+  "regions": [
+    "sin1"
+  ],
+  "buildCommand": "npx prisma generate && npx tsc -p tsconfig.build.json && node --input-type=module -e \"import app from './app.js'; if (typeof app !== 'function') throw Error('Invalid Express export')\""
 }

@@ -1,5 +1,5 @@
 import {Prisma} from '@prisma/client';
-import {canShip,type ShipMode} from '@vendi/shared';
+import {canShip,type ShipMode} from '../../../../packages/shared/src/verdict.ts';
 import {z} from 'zod';
 import {prisma} from '../lib/prisma.ts';
 import {decrypt} from '../lib/crypto.ts';

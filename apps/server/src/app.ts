@@ -20,7 +20,7 @@ app.use(express.json());
 
 app.use("/auth", authRouter);
 
-app.get("/health", (_req, res) => {
+app.get(["/", "/health"], (_req, res) => {
   res.status(200).json({ ok: true });
 });
 app.locals.checkDatabase = () => prisma.user.findFirst({ select: { id: true } });
