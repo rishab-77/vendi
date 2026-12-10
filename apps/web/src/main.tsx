@@ -1,6 +1,6 @@
 import {Reviews} from './Reviews';
 import {useEffect,useState,type FormEvent} from 'react';
-import {api,ApiError,friendly,type User,type Org,type Workspace,type Project} from './lib/api';
+import {request,api,ApiError,friendly,type User,type Org,type Workspace,type Project} from './lib/api';
 import {usePolling} from './lib/usePolling';
 import {SessionPage} from './SessionPage';
 import './style.css';
@@ -8,6 +8,31 @@ import './studio.css';
 import './workspace.css';
 import {SyncNotice} from './SyncNotice';
 
+function GitHubLogin(){
+  const [enabled,setEnabled]=useState<boolean|null>(null);
+  const [offline,setOffline]=useState(false);
+  useEffect(()=>{request<{enabled:boolean}>('/auth/github/status').then(r=>setEnabled(r.enabled)).catch(()=>setOffline(true));},[]);
+  const reason=new URLSearchParams(location.search).get('signin');
+  return <main className="login"><form method="get" action="/api/auth/github/start">
+    <a className="brand" href="/">Vendi</a><h1>Open your workspace</h1>
+    <p>Sign in with your team’s GitHub account. Vendi checks your identity and verified email. Repository access is managed separately.</p>
+    {reason && <p role="alert">{reason==='access'?'This GitHub account needs workspace access. Contact the workspace owner.':'Sign-in could not finish. Check your verified GitHub email and try again.'}</p>}
+    {enabled?<button type="submit">Continue with GitHub</button>:<p role="status">{offline?'Cannot reach the sign-in service. Please reload.':enabled===null?'Checking sign-in…':'Team sign-in is being configured.'}</p>}
+    <a href="/#demo">Explore the demo without signing in →</a>
+  </form></main>;
+}
+function NewWorkspace({created}:{created:()=>void}){
+  const [name,setName]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  async function create(e:FormEvent){
+    e.preventDefault();if(!name.trim()||busy)return;
+    setBusy(true);setError('');
+    try{await request('/orgs','POST',{name:name.trim(),slug:'team-'+crypto.randomUUID()});created();}
+    catch(e){setError(friendly(e));}finally{setBusy(false);}
+  }
+  return <form className="card" onSubmit={create}><h2>Create your first workspace</h2>
+    <label>Team name<input required maxLength={120} value={name} placeholder="My team" onChange={e=>setName(e.target.value)}/></label>
+    <button disabled={busy||!name.trim()}>{busy?'Creating…':'Create workspace'}</button>{error&&<p role="alert">{error}</p>}</form>;
+}
 function Login({signedIn}:{signedIn:(u:User)=>void}) {
   const [email,setEmail]=useState(''), [pending,setPending]=useState(false), [error,setError]=useState('');
   async function submit(e:FormEvent) {
@@ -67,7 +92,7 @@ function Home({user,logout}:{user:User;logout:()=>void}) {
     {!inSession&&<SyncNotice workspace={pollError} action={logoutError} retry={reconnect} dismiss={()=>setLogoutError('')}/>}
     {groups===null?<main role="status">{pollError?"Waiting for the workspace to reconnect…":"Loading workspace…"}</main>:page==='#reviews'&&admin?<main><small className="eyebrow">DEVELOPER WORKSPACE</small><h1>Review queue</h1><p>Inspect the diff, check SonarQube and approve the exact revision before merging.</p>{groups.filter(g=>g.role==='ADMIN').map(g=><section key={g.id}><h2>{g.name}</h2><Reviews org={g.id}/></section>)}</main>:page==='#settings'&&admin?<Settings/>:
       page==='#session'&&selection&&group&&project?<SessionPage workspaceError={pollError} parentNotice={logoutError} dismissParent={()=>setLogoutError('')} retryWorkspace={reconnect} key={selection.id} id={selection.id} user={user} role={group.role} project={project}/>:
-      <main><div className="hero"><small className="eyebrow">TEAM WORKSPACE</small><h1>Projects</h1><p>Choose a repository to start editing or continue an open session.</p></div>{!groups.length&&<p>Your account has no workspace yet.</p>}{groups.map(g=><section key={g.id}><h2>{g.name}</h2>
+      <main><div className="hero"><small className="eyebrow">TEAM WORKSPACE</small><h1>Projects</h1><p>Choose a repository to start editing or continue an open session.</p></div>{!groups.length&&<NewWorkspace created={reconnect}/>}{groups.map(g=><section key={g.id}><h2>{g.name}</h2>
       {!g.projects.length&&<p>No projects yet.</p>}<div className="cards">{g.projects.map(p=><article className="card" key={p.id}>
       <span className="badge">{opening===p.id?'Starting':p.current?'Session active':p.otherPeople?'In use':'Available'}</span>
       <h3>{p.name}</h3><p>{p.githubRepoFullName}</p>{p.otherPeople>0&&<p>{people(p.otherPeople)}</p>}
@@ -87,6 +112,7 @@ export function App(){
     return()=>{ac.abort();window.removeEventListener('vendi:login',reset);};
   },[attempt]);
   if(user===undefined)return <main>{error?<><p role="alert">{error}</p><button onClick={()=>{setError('');setAttempt(a=>a+1);}}>Retry</button></>:<p>Opening workspace…</p>}</main>;
+  if(!user && !import.meta.env.DEV)return <GitHubLogin/>;
   if(!user)return <Login signedIn={u=>{location.hash='projects';setUser(u);}}/>;
   return <Home key={user.id} user={user} logout={()=>{location.hash='login';setUser(null);}}/>;
 }

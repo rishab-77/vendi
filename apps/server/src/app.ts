@@ -1,5 +1,6 @@
 /// <reference lib="es2022" />
 // Include runtime types when a function builder compiles this entry outside the workspace config.
+import { oauth, origin } from './routes/oauth.ts';
 import {reviews} from "./routes/reviews.ts";
 import { sessions } from "./routes/sessions.ts";
 import { github } from "./routes/github.ts";
@@ -16,7 +17,16 @@ import { prisma } from "./lib/prisma.ts";
 export const app = express();
 export default app;
 
+app.use((req,res,next)=>{
+  res.set('Cache-Control','private, no-store');
+  const hosted = process.env.VERCEL === '1' || process.env.NODE_ENV === 'production';
+  if (hosted && !['GET','HEAD','OPTIONS'].includes(req.method) && req.headers.origin && req.headers.origin !== origin) {
+    return res.status(403).json({error:'Untrusted origin'});
+  }
+  next();
+});
 app.use(express.json());
+app.use('/auth/github',oauth);
 
 app.use("/auth", authRouter);
 
