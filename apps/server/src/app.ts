@@ -1,3 +1,5 @@
+/// <reference lib="es2022" />
+// Include runtime types when a function builder compiles this entry outside the workspace config.
 import {reviews} from "./routes/reviews.ts";
 import { sessions } from "./routes/sessions.ts";
 import { github } from "./routes/github.ts";
