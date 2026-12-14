@@ -1,3 +1,4 @@
+import { availableSession } from '../sessions/availability.ts';
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.ts";
@@ -109,11 +110,13 @@ orgRouter.get("/:orgId/workspace", requireOrg("MEMBER"), async (_req, res) => {
     where:{orgId}, orderBy:{name:"asc"},
     select:{id:true,name:true,githubRepoFullName:true, sessions:{
       where:{status:{in:["STARTING","RUNNING","STOPPING"]}},orderBy:{startedAt:"desc"},
-      select:{id:true,userId:true,status:true,outcome:true,publishState:true}
+      select:{id:true,userId:true,status:true,outcome:true,publishState:true,expiresAt:true,idleExpiresAt:true}
     }}
   });
   const recent=await prisma.session.findMany({where:{userId,project:{orgId},prUrl:{not:null}},select:{id:true,projectId:true,prUrl:true,outcome:true},orderBy:{startedAt:'desc'},take:30});
-  res.json({role:membership.role, projects:rows.map(({sessions,...project}) => {
+  const now = Date.now();
+  res.json({role:membership.role, projects:rows.map(({sessions:stored,...project}) => {
+    const sessions = stored.filter(row => availableSession(row, now));
     const own = sessions.find(row => row.userId === userId);
     const others = new Set(sessions.filter(row => row.userId !== userId && row.status === "RUNNING").map(row => row.userId));
     const retries = sessions.flatMap(row => {
