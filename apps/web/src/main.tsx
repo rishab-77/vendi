@@ -1,3 +1,4 @@
+import {InviteTeam,Invitations} from './Invitations';
 import {Reviews} from './Reviews';
 import {useEffect,useState,type FormEvent} from 'react';
 import {request,api,ApiError,friendly,type User,type Org,type Workspace,type Project} from './lib/api';
@@ -42,8 +43,8 @@ function Login({signedIn}:{signedIn:(u:User)=>void}) {
   return <main className="login"><form onSubmit={submit}><span className="brand">Vendi</span><h1>Open your workspace</h1><p>Local development sign-in. Use your team’s demo email.</p><label>Email address<input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label>
     <button disabled={pending}>{pending?'Signing in…':'Sign in'}</button><p role="alert">{error}</p></form></main>;
 }
-function Settings() {
-  return <main><h1>Settings</h1><div className="cards">{(['github'] as const).map(kind=><Secret key={kind} kind={kind}/>)}</div></main>;
+function Settings({groups}:{groups:Group[]}) {
+  return <main><h1>Settings</h1>{groups.filter(g=>g.role==='ADMIN').map(g=><InviteTeam key={g.id} org={g}/>)}<div className="cards">{(['github'] as const).map(kind=><Secret key={kind} kind={kind}/>)}</div></main>;
 }
 function Secret({kind}:{kind:'model'|'github'}) {
   const [value,setValue]=useState(''),[status,setStatus]=useState(''),[busy,setBusy]=useState(false);
@@ -90,9 +91,9 @@ function Home({user,logout}:{user:User;logout:()=>void}) {
   return <><header><a className="brand" href="#projects">Vendi</a><nav aria-label="Workspace"><a aria-current={page==="#projects"?"page":undefined} href="#projects">Projects</a>{admin&&<a aria-current={page==="#reviews"?"page":undefined} href="#reviews">Review queue</a>}{admin&&<a aria-current={page==="#settings"?"page":undefined} href="#settings">Settings</a>}
     <span className="identity" title={user.email}>{user.email}</span><button className="quiet" onClick={async()=>{try{await api.logout();logout();}catch(e){setLogoutError(friendly(e));}}}>Log out</button></nav></header>
     {!inSession&&<SyncNotice workspace={pollError} action={logoutError} retry={reconnect} dismiss={()=>setLogoutError('')}/>}
-    {groups===null?<main role="status">{pollError?"Waiting for the workspace to reconnect…":"Loading workspace…"}</main>:page==='#reviews'&&admin?<main><small className="eyebrow">DEVELOPER WORKSPACE</small><h1>Review queue</h1><p>Inspect the diff, check SonarQube and approve the exact revision before merging.</p>{groups.filter(g=>g.role==='ADMIN').map(g=><section key={g.id}><h2>{g.name}</h2><Reviews org={g.id}/></section>)}</main>:page==='#settings'&&admin?<Settings/>:
+    {groups===null?<main role="status">{pollError?"Waiting for the workspace to reconnect…":"Loading workspace…"}</main>:page==='#reviews'&&admin?<main><small className="eyebrow">DEVELOPER WORKSPACE</small><h1>Review queue</h1><p>Inspect the diff, check SonarQube and approve the exact revision before merging.</p>{groups.filter(g=>g.role==='ADMIN').map(g=><section key={g.id}><h2>{g.name}</h2><Reviews org={g.id}/></section>)}</main>:page==='#settings'&&admin?<Settings groups={groups}/>:
       page==='#session'&&selection&&group&&project?<SessionPage workspaceError={pollError} parentNotice={logoutError} dismissParent={()=>setLogoutError('')} retryWorkspace={reconnect} key={selection.id} id={selection.id} user={user} role={group.role} project={project}/>:
-      <main><div className="hero"><small className="eyebrow">TEAM WORKSPACE</small><h1>Projects</h1><p>Choose a repository to start editing or continue an open session.</p></div>{!groups.length&&<NewWorkspace created={reconnect}/>}{groups.map(g=><section key={g.id}><h2>{g.name}</h2>
+      <main><div className="hero"><small className="eyebrow">TEAM WORKSPACE</small><h1>Projects</h1><p>Choose a repository to start editing or continue an open session.</p></div><Invitations joined={reconnect}/>{!groups.length&&<NewWorkspace created={reconnect}/>}{groups.map(g=><section key={g.id}><h2>{g.name}</h2>
       {g.role==='ADMIN'?<ConnectRepository group={g} refresh={reconnect}/>:!g.projects.length&&<p>Ask a workspace admin to connect your first repository.</p>}<div className="cards">{g.projects.map(p=><article className="card" key={p.id}>
       <span className="badge">{opening===p.id?'Starting':p.current?'Session active':p.otherPeople?'In use':'Available'}</span>
       <h3>{p.name}</h3><p>{p.githubRepoFullName}</p>{p.otherPeople>0&&<p>{people(p.otherPeople)}</p>}
