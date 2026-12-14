@@ -18,3 +18,17 @@ it('shows the diff and keeps merge disabled until the approved revision passes',
   expect((screen.getByText('Merge into main') as HTMLButtonElement).disabled).toBe(false);
  }finally{cleanup();vi.unstubAllGlobals()}
 });
+
+it('offers the GitHub App when reviewer authorization is missing',async()=>{
+ vi.stubGlobal('fetch',async(path:string)=>path.endsWith('/reviews')?
+   Response.json([{id:'s',prUrl:'https://github.com/example/demo/pull/4',user:{email:'member@example.test'},project:{name:'Demo'}}]):
+   Response.json({error:'Connect GitHub to review.'},{status:428}));
+ try{
+  render(<Reviews org="team"/>);
+  fireEvent.click(await screen.findByText(/Demo · #4/));
+  const button=await screen.findByRole('button',{name:'Connect GitHub for reviews'});
+  expect(button.closest('form')?.getAttribute('action')).toBe('/api/auth/reviewer/start');
+  expect(screen.queryByText('Merge into main')).toBeNull();
+  expect(screen.getByText(/Full review on GitHub/)).toBeTruthy();
+ }finally{cleanup();vi.unstubAllGlobals()}
+});

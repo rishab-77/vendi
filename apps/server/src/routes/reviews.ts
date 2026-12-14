@@ -1,3 +1,4 @@
+import {configured,reviewerToken} from './reviewerApp.ts';
 import {canMerge} from '../publish/reviewPolicy.ts';
 import {Router} from 'express';
 import {Octokit} from '@octokit/rest';
@@ -23,8 +24,14 @@ async function handle(req:import('express').Request,res:import('express').Respon
   const s=await prisma.session.findFirst({where:{id:String(req.params.id),project:{orgId:res.locals.orgId}},include:{project:true}});
   if(!s?.prUrl)throw new HttpError(404,'Request unavailable');
   const account=await prisma.user.findUniqueOrThrow({where:{id:userId}});
-  if(!account.encryptedGithubPat)throw new HttpError(409,'Connect your own GitHub reviewer token first.');
-  const api=new Octokit({auth:decrypt(JSON.parse(account.encryptedGithubPat)),log:{debug(){},info(){},warn(){},error(){}}});
+  const useApp=configured();
+  const auth=useApp ? reviewerToken(req,res.locals.sessionId,account.githubId)
+    : account.encryptedGithubPat ? decrypt(JSON.parse(account.encryptedGithubPat)) : undefined;
+  if(!auth){
+    if(useApp)throw new HttpError(428,'Connect GitHub to review as your signed-in account.');
+    throw new HttpError(409,'GitHub App reviews need setup by the Vendi administrator. You can still review on GitHub.');
+  }
+  const api=new Octokit({auth,log:{debug(){},info(){},warn(){},error(){}}});
   const [owner,repo]=s.project.githubRepoFullName.split('/');
   const pull_number=Number(s.prUrl.split('/').pop());
   const key={owner,repo,pull_number};
@@ -38,6 +45,7 @@ async function handle(req:import('express').Request,res:import('express').Respon
       api.users.getAuthenticated(),api.paginate(api.pulls.listFiles,key),api.paginate(api.pulls.listReviews,key),
       api.actions.listWorkflowRunsForRepo({owner,repo,head_sha:sha,event:'pull_request',per_page:100})
     ]);
+    if(account.githubId && account.githubId!==String(me.id))throw new HttpError(403,'Reviewer identity does not match your Vendi account.');
     const run=runs.workflow_runs.find(r=>r.path==='.github/workflows/vendi-quality.yml'&&r.head_branch===p.head.ref&&r.pull_requests?.some(q=>q.number===pull_number));
     const quality=run?.status==='completed'?run.conclusion:'pending';
     const vote=votes.filter(v=>v.user?.id===me.id&&['APPROVED','CHANGES_REQUESTED','DISMISSED'].includes(v.state)).at(-1);
@@ -60,7 +68,10 @@ async function handle(req:import('express').Request,res:import('express').Respon
     }
     res.sendStatus(204);
   }catch(e){
-    if(e instanceof HttpError)throw e;
+    if(e instanceof HttpError || e instanceof z.ZodError)throw e;
+    const status=(e as {status?:number})?.status;
+    if(useApp && status===401)throw new HttpError(428,'Your GitHub authorization expired. Reconnect to continue.');
+    if(useApp && (status===403||status===404))throw new HttpError(403,'Check that the repository owner installed the Vendi GitHub App on this repository and granted you access.');
     throw new HttpError(502,'GitHub could not complete this action. Refresh and check permissions and branch rules.');
   }
 }

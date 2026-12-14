@@ -1,5 +1,6 @@
 /// <reference lib="es2022" />
 // Include runtime types when a function builder compiles this entry outside the workspace config.
+import { reviewerApp } from './routes/reviewerApp.ts';
 import { oauth, origin } from './routes/oauth.ts';
 import {reviews} from "./routes/reviews.ts";
 import { sessions } from "./routes/sessions.ts";
@@ -27,6 +28,7 @@ app.use((req,res,next)=>{
 });
 app.use(express.json());
 app.use('/auth/github',oauth);
+app.use('/auth/reviewer',reviewerApp);
 
 app.use("/auth", authRouter);
 

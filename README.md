@@ -1,6 +1,46 @@
 # Vendi
 
-Vendi lets an organization member request a code change in chat, try it in a live preview, and open a pull request. An Express server runs the Gemini tool loop. Each editing session gets an E2B sandbox with its own checkout. A verifier tests and reviews the changes before publication.
+[Try the interactive demo](https://vendi-bice.vercel.app/#demo) · [Sign in to a workspace](https://vendi-bice.vercel.app/#login) · [Review queue](https://vendi-bice.vercel.app/#reviews)
+
+Vendi lets teammates describe a website change, preview it on desktop or mobile, and send a pull request for developer review. The public demo uses a sample site and simulated reviews. It needs no GitHub account and makes no repository changes.
+
+## From a request to a merge
+
+1. **Set up a team.** Sign in with GitHub, create a workspace and invite teammates by verified primary email. Members can request changes. Developers have the workspace admin role, which also includes project and team management. Invitations expire after seven days. Workspace membership and GitHub repository access are managed separately.
+2. **Connect a repository.** The publisher saves a repository-scoped fine-grained token under Settings with Contents and Pull requests set to read and write. Select the repository in Projects. The publisher credential is still required to open pull requests.
+3. **Preview an edit.** Start an isolated E2B session and try `Change the heading to Welcome to Vendi`. Supported heading, exact text and color replacements use deterministic commands. Feature requests and README drafting can send prompts and editable project context to Gemini. Keep secrets out of prompts and editable files.
+4. **Send for developer review.** Inspect the preview and submit the change. The developer can view the diff, request changes with feedback, or approve the current commit. A new commit requires a new approval.
+5. **Merge into main.** Vendi checks the open PR, source branch, current commit, reviewer identity, approval and quality workflow again before merging. The requester and GitHub PR author cannot approve their own work in Vendi. GitHub permissions and branch rules still apply.
+
+## Configure GitHub App reviews on Vercel
+
+The production frontend forwards `/api/*` to the Express backend. These URLs match this deployment. For another host, update the frontend rewrite and the server origin in `apps/server/src/routes/oauth.ts` together.
+
+**Sign-in** uses the existing OAuth App with callback `https://vendi-bice.vercel.app/api/auth/github/callback`. Keep `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `GITHUB_ALLOWED_IDS` on the backend. The allowlist takes comma-separated numeric GitHub IDs, including the reviewer. Each user needs a verified primary email.
+
+**Review access** uses a separate [GitHub App](https://github.com/settings/apps/new). A repository owner sets this up once.
+
+1. Choose a unique name, homepage `https://vendi-bice.vercel.app/` and callback `https://vendi-bice.vercel.app/api/auth/reviewer/callback`. Leave user token expiration enabled. Disable webhooks and leave device flow and authorization during installation off.
+2. Set repository permissions as follows. Leave other optional permissions off.
+
+   | Permission | Access | Purpose |
+   | --- | --- | --- |
+   | Pull requests | Read and write | Read diffs, submit reviews and request changes |
+   | Contents | Read and write | Merge the approved commit |
+   | Actions | Read-only | Read the quality workflow result |
+   | Metadata | Read-only | Identify the repository |
+
+3. For a personal test repository, choose **Only on this account**. Create the app and use **Install App → Only select repositories** to select the target repository. Give the developer appropriate collaborator access on GitHub.
+4. Copy the app's **Client ID** and generate a client secret. Add them to the backend project's Production environment as `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET`. Redeploy the backend. Keep secrets out of the frontend, Git and screenshots. This flow requires no installation private key or new database migration.
+5. As a different developer, open **Review queue**, select the PR and choose **Connect GitHub for reviews**. Authorize the same account used for Vendi sign-in. The browser returns to the queue without submitting a review. Inspect the diff before approving.
+
+Vendi uses a [GitHub App user access token](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app) so reviews are attributed to the developer. The encrypted, HTTP-only cookie is tied to the Vendi session for up to eight hours. Reconnect after expiry or a new login. When both app variables are configured, reviews require this flow. Without them, existing reviewer tokens remain supported where GitHub allows them. The GitHub link remains available for manual review.
+
+### Quality checks and acceptance test
+
+Install `.github/workflows/vendi-quality.yml` on the target repository's main branch. For the bundled workflow configure Actions variables `SONAR_HOST_URL`, `SONAR_PROJECT_KEY` and secret `SONAR_TOKEN`. Use a SonarQube project supporting PR analysis. Run a baseline scan on main and protect the workflow and branch with required checks, independent review and dismissal of stale approvals. Vendi reads the matching workflow result for the PR head. The workflow must enforce the quality gate.
+
+Test with a disposable PR and two browser profiles. Confirm that the author cannot approve, the reviewer can request changes, and merging stays disabled until the reviewer approves the latest commit and the workflow passes. Verify the reviewer's name on GitHub. If the check stays pending, inspect Actions for the matching PR and commit. If access fails, verify the installation's repository selection, collaborator permissions and signed-in account.
 
 ## Set up and run locally
 
@@ -59,17 +99,17 @@ npm test
 npm run dev
 ```
 
-The seed creates the **Vendi demo** organization, its admin and member, and a project on the fixture’s `main` branch. Repeating the seed for the same repo and branch preserves the existing project. Running it without `DEMO_REPO` selects the original author's fixture. To exercise squash merging separately, create a scratch branch on your fork and pass its name in `DEMO_BRANCH` when seeding.
+The seed creates the **Vendi demo** organization, its admin and member, and a project on the fixture’s `main` branch. Repeating the seed for the same repo and branch preserves the existing project. Running it without `DEMO_REPO` selects the original author's fixture.
 
 Open **http://127.0.0.1:5173**. The root dev script runs Vite and Express together. The API health check is at **http://127.0.0.1:3000/health**.
 
-1. Sign in as **admin@vendi.test**. In **Settings**, save a fine-grained GitHub token for your fixture repo with **Contents** and **Pull requests** both set to **Read and write**. Use the configured project admin's account for this step. The personal model-key field stores a credential for later use. The running agent uses the server’s `GEMINI_API_KEY`.
+1. Sign in as **admin@vendi.test**. In **Settings**, save a fine-grained GitHub token for your fixture repo with **Contents** and **Pull requests** both set to **Read and write**. Use the configured project admin's account for this step. The running agent uses the server’s `GEMINI_API_KEY`.
 2. In a second browser profile, sign in as **member@vendi.test** and start the fixture project. Send **Change the heading to Hello Vendi**, then **Add a short welcome paragraph under the heading**. Check the preview after each turn.
-3. Click **Create a PR**, confirm, and inspect the target branch, diff and requester on GitHub. **Discard** closes an unused session. Check E2B for cleanup after the walkthrough.
+3. Click **Send for developer review**, confirm, and inspect the target branch, diff and requester on GitHub. **Discard** closes an unused session. Check E2B for cleanup after the walkthrough.
 
 ### Run the checks
 
-The root typecheck and test scripts cover the API and web workspace. Four server integration tests require `TEST_DATABASE_URL`. For those, create a separate disposable PostgreSQL database and run the following from the root, substituting its URL:
+The root typecheck and test scripts cover the API and web workspace. Database integration tests require `TEST_DATABASE_URL`. For those, create a separate disposable PostgreSQL database and run the following from the root, substituting its URL:
 
 ```sh
 export TEST_DATABASE_URL=postgresql://postgres:vendi@127.0.0.1:5432/vendi_test
@@ -93,7 +133,7 @@ npm run build -w @vendi/web
 
 **Verified live:** A member made two edits through the UI, received a ready verdict and opened [the demonstration PR](https://github.com/rishab-77/vendi-test-app/pull/1). Its single-file diff contains both requested changes.
 
-**Remaining live sign-offs:** confirm the demo sandboxes stopped in E2B, exercise admin squash merge on a scratch target, run the full-stack and blocked-host fixtures, and keep an active session open past 30 minutes. Automated coverage and live results are tracked separately.
+**Remaining live sign-offs:** confirm the demo sandboxes stopped in E2B, exercise the separate reviewer flow on a test repository, run the full-stack and blocked-host fixtures, and keep an active session open past 30 minutes. Automated coverage and live results are tracked separately.
 
 ## Session previews and publishing
 
@@ -113,11 +153,9 @@ Start the API from `apps/server` with `npm run dev`. Use the Phase 6/7 migration
 
 ### Publish and discard API
 
-`POST /sessions/:id/publish` takes `{"mode":"pr"}` or `{"mode":"main"}`. `POST /sessions/:id/discard` is available to the session owner or an org admin. A busy session returns 409. Publishing consults the requester's org role. The configured publisher must still be an admin and have a stored fine-grained PAT for the target repository with Contents and Pull requests read/write permissions. Your Phase 2 listing token may only have read access. The publisher saves the token in Settings, which calls the authenticated `PUT /github/token` route.
+`POST /sessions/:id/publish` accepts `{"mode":"pr"}`. Direct publication to main is blocked. `POST /sessions/:id/discard` is available to the session owner or an org admin. A busy session returns 409. Publishing consults the requester's org role. The configured publisher must still be an admin and have a stored fine-grained PAT for the target repository with Contents and Pull requests read/write permissions. Your Phase 2 listing token may only have read access. The publisher saves the token in Settings, which calls the authenticated `PUT /github/token` route.
 
-A publish re-runs checks from the original base commit and supplies the aggregate user requests to the critic. Sensitive or out-of-scope files block publication. Git commits are created in the sandbox with the reviewed tree, bot identity, and requester co-author. The server imports the exact commit into a temporary bare repo, checks its tree, parent and paths, then supplies the PAT only to the push command. This keeps the admin's credential out of repo-controlled sandbox processes. The transport supports packs up to 16 MiB.
-
-Main mode opens a PR and requests a squash merge at the verified head SHA. A blocked merge returns the PR for manual review. A confirmed failed push restores RUNNING. A partially completed publication retains its requester, mode, branch, target and SHA. Retry the same endpoint with the original requester and mode to resume. The sweeper retries cleanup after the outcome is saved. This MVP supports one API process and uses a public clone for the trusted Git transport. Discard kills the sandbox without pushing.
+Publishing rechecks the session before opening a PR. Sensitive or out-of-scope changes block publication. On Vercel the backend uses GitHub REST to publish the verified changes. Local development uses Git transport. The publisher credential stays outside the sandbox. If publication is interrupted, retry from the original session as the same requester. Discard closes the sandbox without publishing.
 
 ### Maintainer live fixtures
 
@@ -146,13 +184,3 @@ npx tsx scripts/check-release.ts pr
 ```
 
 The preview check pauses for you to inspect the greeting, asks the agent for a backend edit, then pauses for a browser reload. The lifetime check sends a message around minute 20 and rechecks the backend after minute 31. Keep the machine awake. The PR check targets `rishab-77/vendi-test-app` and checks the PR head, base and file list. Confirm sandbox shutdown in your E2B dashboard. The checks create disposable projects and keep their session records for inspection.
-
-For a real squash-merge check, create a new scratch branch on the heading fixture, then use it as the project's target:
-
-```bash
-target="vendi-check-$(date +%s)"
-git -C ~/Downloads/vendi-test-app push origin "HEAD:refs/heads/$target" &&
-npx tsx scripts/check-release.ts merge "$target"
-```
-
-The merge check rejects the default `main` target. A protected target can legitimately finish with `PR_CREATED` and a policy message.

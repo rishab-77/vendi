@@ -1,3 +1,4 @@
+import { clearReviewCookies } from './reviewerApp.ts';
 import { Router } from "express";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
@@ -60,5 +61,6 @@ authRouter.post("/logout", requireAuth, async (_req, res) => {
     path: "/",
   });
 
+  clearReviewCookies(res);
   res.sendStatus(204);
 });

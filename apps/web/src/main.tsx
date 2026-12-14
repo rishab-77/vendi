@@ -55,7 +55,7 @@ function Secret({kind}:{kind:'model'|'github'}) {
   }
   const label=kind==='model'?'Model API key':'GitHub token';
   return <form className="card" onSubmit={save}><label>{label}<input type="password" autoComplete="off" required value={value} onChange={e=>setValue(e.target.value)}/></label>
-    <small>{kind==='model'?'Stores your personal key. The current agent uses the Gemini key configured on the server.':'Use your own account for reviews. The PR author cannot approve their own request.'}</small>
+    <small>{kind==='model'?'Stores your personal key. The current agent uses the Gemini key configured on the server.':'Project owners use this token to connect repositories and publish pull requests. Reviewers can connect GitHub in the review queue.'}</small>
     <button disabled={busy||!value.trim()}>Save {label.toLowerCase()}</button><span role="status">{status}</span></form>;
 }
 type Group=Org & Workspace;
