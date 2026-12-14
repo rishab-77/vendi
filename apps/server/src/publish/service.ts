@@ -1,3 +1,4 @@
+import {restPublisher} from './rest.ts';
 import {Prisma} from '@prisma/client';
 import {canShip,type ShipMode} from '../../../../packages/shared/src/verdict.ts';
 import {z} from 'zod';
@@ -14,7 +15,7 @@ import {checkFiles,pushCommit} from './git.ts';
 
 const hash=z.string().regex(/^[a-f0-9]{40}$/);
 const prepared=z.object({
-  stage:z.enum(['prepared','pushed']),sha:hash,tree:hash,title:z.string(),body:z.string(),
+  rest:z.boolean().optional(),stage:z.enum(['prepared','pushed']),sha:hash,tree:hash,title:z.string(),body:z.string(),
   userId:z.string(),publisher:z.string(),mode:z.enum(['main','pr']),repo:z.string(),target:z.string(),
   verdict:z.enum(['ready','needs_dev_review'])
 });
@@ -80,6 +81,7 @@ export function publishing(deps=defaults) {
       const repo=saved.success?saved.data.repo:p.githubRepoFullName;
       if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||repo.split('/').some(n=>n==='.'||n==='..'))throw new HttpError(409,'Invalid repository');
       const api=deps.github(token,repo);
+      const rest=restPublisher(token,repo);
       let state=saved.success?saved.data:null;
       if(state?.stage==='prepared' && await api.head(s.branchName)===state.sha){
         state.stage='pushed';
@@ -110,16 +112,20 @@ export function publishing(deps=defaults) {
           const title=(last?.content||report.summary).replace(/[\x00-\x1F\x7F<>]/g,' ').replace(/\s+/g,' ').trim().slice(0,71)||'Update project';
           const email=m.user.email.replace(/[\s<>\x00-\x1F]/g,'');
           const msg=title+'\n\nCo-authored-by: Vendi requester <'+email+'>';
-          const sha=hash.parse((await box.run('printf "%s\\n" "$VENDI_MESSAGE" | git -c user.name="Vendi Bot" -c user.email=bot@vendi.local commit-tree '+tree+' -p '+base,{VENDI_MESSAGE:msg})).trim());
+          const useRest=!!process.env.VERCEL && deps===defaults;
+          const sha=useRest?hash.parse(await rest.prepare(box.run,base,tree,p.allowedFilePatterns,msg)):hash.parse((await box.run('printf "%s\\n" "$VENDI_MESSAGE" | git -c user.name="Vendi Bot" -c user.email=bot@vendi.local commit-tree '+tree+' -p '+base,{VENDI_MESSAGE:msg})).trim());
           const body=[report.summary,'Verdict: '+report.verdict,...report.risks.map(r=>'- '+r),'Requested by '+email+' ('+m.role+').','Vendi session '+id].join('\n\n');
-          state=prepared.parse({stage:'prepared',repo,target:p.defaultBranch,sha,tree,title,body,userId,publisher,mode,verdict:report.verdict});
+          state=prepared.parse({rest:useRest,stage:'prepared',repo,target:p.defaultBranch,sha,tree,title,body,userId,publisher,mode,verdict:report.verdict});
           await prisma.session.update({where:{id},data:{publishState:state}});
         }
-        const pack=await box.run("set -o pipefail; printf '%s\\n' "+state.sha+" ^"+base+" | git pack-objects --stdout --revs | head -c 16777217 | base64 -w0");
-        if(Buffer.byteLength(pack.trim(),'base64')>16777216)throw new HttpError(413,'Publication exceeds the 16 MiB pack limit');
         rollback=false;
         try {
-          await deps.push({repo,patterns:p.allowedFilePatterns,base,sha:state.sha,tree:state.tree,branch:s.branchName,token,pack:Buffer.from(pack,'base64')});
+          if(state.rest)await rest.push(s.branchName,state.sha);
+          else {
+            const pack=await box.run("set -o pipefail; printf '%s\\n' "+state.sha+" ^"+base+" | git pack-objects --stdout --revs | head -c 16777217 | base64 -w0");
+            if(Buffer.byteLength(pack.trim(),'base64')>16777216)throw new HttpError(413,'Publication exceeds the 16 MiB pack limit');
+            await deps.push({repo,patterns:p.allowedFilePatterns,base,sha:state.sha,tree:state.tree,branch:s.branchName,token,pack:Buffer.from(pack,'base64')});
+          }
         }catch(err){
           // An interrupted push may already be visible on GitHub.
           const found=await api.head(s.branchName);
@@ -138,6 +144,9 @@ export function publishing(deps=defaults) {
       if (e instanceof Error) {
         const upstream = e as Error & {status?: number; code?: string};
         console.error('[publish failed]', {name: upstream.name, status: upstream.status, code: upstream.code});
+        if(upstream.status===401)throw new HttpError(502,'GitHub rejected the publisher token. Save a valid token in Settings.');
+        if(upstream.status===404)throw new HttpError(502,'GitHub could not access the repository or revision. Check repository access in the publisher token.');
+        if(upstream.status===422)throw new HttpError(502,'GitHub rejected the branch or commit. Check repository rules and the session branch.');
         if (upstream.status === 403) throw new HttpError(502, 'GitHub denied access. Check the configured publisher token’s repository and pull request permissions, then retry the same session and mode.');
       }
       throw new HttpError(502,'Could not finish publication. Retry using the same session and mode.');
