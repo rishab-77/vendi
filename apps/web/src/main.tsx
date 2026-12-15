@@ -1,4 +1,5 @@
-import {InviteTeam,Invitations} from './Invitations';
+import {Activity,Icon,Rail,ProjectSettings,Members,WorkspaceSettings} from './Workspace';
+import {Invitations} from './Invitations';
 import {Reviews} from './Reviews';
 import {useEffect,useState,type FormEvent} from 'react';
 import {request,api,ApiError,friendly,type User,type Org,type Workspace,type Project} from './lib/api';
@@ -7,6 +8,7 @@ import {SessionPage} from './SessionPage';
 import './style.css';
 import './studio.css';
 import './workspace.css';
+import './product.css';
 import {SyncNotice} from './SyncNotice';
 
 function GitHubLogin(){
@@ -27,10 +29,10 @@ function NewWorkspace({created}:{created:()=>void}){
   async function create(e:FormEvent){
     e.preventDefault();if(!name.trim()||busy)return;
     setBusy(true);setError('');
-    try{await request('/orgs','POST',{name:name.trim(),slug:'team-'+crypto.randomUUID()});created();}
+    try{await request('/orgs','POST',{name:name.trim(),slug:'team-'+crypto.randomUUID()});setName('');created();}
     catch(e){setError(friendly(e));}finally{setBusy(false);}
   }
-  return <form className="card" onSubmit={create}><h2>Create your first workspace</h2>
+  return <form className="card" onSubmit={create}><h2>Create a workspace</h2>
     <label>Team name<input required maxLength={120} value={name} placeholder="My team" onChange={e=>setName(e.target.value)}/></label>
     <button disabled={busy||!name.trim()}>{busy?'Creating…':'Create workspace'}</button>{error&&<p role="alert">{error}</p>}</form>;
 }
@@ -43,23 +45,43 @@ function Login({signedIn}:{signedIn:(u:User)=>void}) {
   return <main className="login"><form onSubmit={submit}><span className="brand">Vendi</span><h1>Open your workspace</h1><p>Local development sign-in. Use your team’s demo email.</p><label>Email address<input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label>
     <button disabled={pending}>{pending?'Signing in…':'Sign in'}</button><p role="alert">{error}</p></form></main>;
 }
-function Settings({groups}:{groups:Group[]}) {
-  return <main><h1>Settings</h1>{groups.filter(g=>g.role==='ADMIN').map(g=><InviteTeam key={g.id} org={g}/>)}<div className="cards">{(['github'] as const).map(kind=><Secret key={kind} kind={kind}/>)}</div></main>;
+function Settings({groups,refresh}:{groups:Group[];refresh:()=>void}) {
+  const [saved,status]=useState<boolean>(),[note,notify]=useState('');
+  const [health,healthSet]=useState('');
+  useEffect(()=>{request<{set:boolean}>('/users/api-key/status').then(r=>status(r.set)).catch(e=>notify(friendly(e)))},[]);
+  async function remove(){
+    if(!confirm('Remove your stored personal model key?'))return;
+    try{await request('/users/api-key','DELETE');status(false)}catch(e){notify(friendly(e))}
+  }
+  async function check(){
+    healthSet('Checking…');
+    const probe=async(path:string)=>{try{return (await request<{ok:boolean}>(path)).ok?'Online':'Unavailable'}catch{return 'Unavailable'}};
+    const [api,db]=await Promise.all([probe('/health'),probe('/health/db')]);
+    healthSet('API · '+api+'   /   Database · '+db);
+  }
+  return <main><small className="eyebrow">Preferences</small><h1>Settings</h1>
+  <div className="twocol"><div>
+   {groups.some(g=>g.role==='ADMIN')&&<Secret kind="github"/>}
+   <section className="card"><h3>Service health</h3><p>Test the production API and database connection.</p><button className="quiet" disabled={health==='Checking…'} onClick={check}>Run diagnostics</button><p role="status">{health}</p></section>
+   <details className="card"><summary>Personal model key · {saved===undefined?'Status unknown':saved?'Saved':'Empty'}</summary>
+   <Secret kind="model" saved={()=>status(true)}/>{saved&&<button className="quiet" onClick={remove}>Remove key</button>}{note&&<p role="alert">{note}</p>}</details>
+  </div><div>{groups.filter(g=>g.role==='ADMIN').map(g=><WorkspaceSettings key={g.id} group={g} refresh={refresh}/>)}<NewWorkspace created={refresh}/></div></div></main>;
 }
-function Secret({kind}:{kind:'model'|'github'}) {
+function Secret({kind,saved}:{kind:'model'|'github';saved?:()=>void}) {
   const [value,setValue]=useState(''),[status,setStatus]=useState(''),[busy,setBusy]=useState(false);
   async function save(e:FormEvent) {
     e.preventDefault();if(busy)return;setBusy(true);setStatus('');
-    try {await (kind==='model'?api.modelKey(value.trim()):api.githubToken(value.trim()));setValue('');setStatus('Saved.');}
+    try {await (kind==='model'?api.modelKey(value.trim()):api.githubToken(value.trim()));setValue('');setStatus('Saved.');saved?.();}
     catch(e){setStatus(friendly(e));}finally{setBusy(false);}
   }
   const label=kind==='model'?'Model API key':'GitHub token';
-  return <form className="card" onSubmit={save}><label>{label}<input type="password" autoComplete="off" required value={value} onChange={e=>setValue(e.target.value)}/></label>
+  return <form className="card" onSubmit={save}><h3>{kind==='github'?'GitHub publishing':'Personal credentials'}</h3><label>{label}<input type="password" autoComplete="off" required value={value} onChange={e=>setValue(e.target.value)}/></label>
     <small>{kind==='model'?'Stores your personal key. The current agent uses the Gemini key configured on the server.':'Project owners use this token to connect repositories and publish pull requests. Reviewers can connect GitHub in the review queue.'}</small>
     <button disabled={busy||!value.trim()}>Save {label.toLowerCase()}</button><span role="status">{status}</span></form>;
 }
 type Group=Org & Workspace;
 function Home({user,logout}:{user:User;logout:()=>void}) {
+  const [query,search]=useState(''),[active,filter]=useState(false),[config,configure]=useState('');
   const [groups,setGroups]=useState<Group[]|null>(null);
   const [page,setPage]=useState(location.hash);
   const [opening,setOpening]=useState('');
@@ -88,19 +110,38 @@ function Home({user,logout}:{user:User;logout:()=>void}) {
   const admin=groups?.some(g=>g.role==='ADMIN');
   const inSession=page==='#session'&&!!(selection&&group&&project);
   const reconnect=()=>retry(n=>n+1);
-  return <><header><a className="brand" href="#projects">Vendi</a><nav aria-label="Workspace"><a aria-current={page==="#projects"?"page":undefined} href="#projects">Projects</a>{admin&&<a aria-current={page==="#reviews"?"page":undefined} href="#reviews">Review queue</a>}{admin&&<a aria-current={page==="#settings"?"page":undefined} href="#settings">Settings</a>}
-    <span className="identity" title={user.email}>{user.email}</span><button className="quiet" onClick={async()=>{try{await api.logout();logout();}catch(e){setLogoutError(friendly(e));}}}>Log out</button></nav></header>
+  const all=groups?.flatMap(g=>g.projects)??[];
+  const live=all.filter(p=>p.current).length;
+  const match=(p:Project)=>(!active||p.current)&&(p.name+' '+p.githubRepoFullName).toLowerCase().includes(query.toLowerCase().trim());
+  return <div className="shell"><Rail page={page} admin={!!admin} user={user} exit={async()=>{try{await api.logout();logout()}catch(e){setLogoutError(friendly(e))}}}/>
+  <div className="surface">
     {!inSession&&<SyncNotice workspace={pollError} action={logoutError} retry={reconnect} dismiss={()=>setLogoutError('')}/>}
-    {groups===null?<main role="status">{pollError?"Waiting for the workspace to reconnect…":"Loading workspace…"}</main>:page==='#reviews'&&admin?<main><small className="eyebrow">DEVELOPER WORKSPACE</small><h1>Review queue</h1><p>Inspect the diff, check SonarQube and approve the exact revision before merging.</p>{groups.filter(g=>g.role==='ADMIN').map(g=><section key={g.id}><h2>{g.name}</h2><Reviews org={g.id}/></section>)}</main>:page==='#settings'&&admin?<Settings groups={groups}/>:
+    {groups===null?<main role="status">{pollError?"Waiting for the workspace to reconnect…":"Loading workspace…"}</main>:page==='#reviews'&&admin?<main><small className="eyebrow">DEVELOPER WORKSPACE</small><h1>Review queue</h1><p>Inspect the diff, check SonarQube and approve the exact revision before merging.</p>{groups.filter(g=>g.role==='ADMIN').map(g=><section key={g.id}><h2>{g.name}</h2><Reviews org={g.id}/></section>)}</main>:page==='#settings'?<Settings groups={groups} refresh={reconnect}/>:
+      page==='#activity'?<main><small className="eyebrow">Session history</small><h1>Activity</h1>{groups.length?groups.map(g=><Activity key={g.id} group={g}/>):<p>Join or create a workspace in Projects to see session history.</p>}</main>:
+      page==='#team'?<main><small className="eyebrow">Workspace access</small><h1>Team</h1><Invitations joined={reconnect}/>{groups.map(g=><Members key={g.id} group={g} user={user}/>)}{!groups.length&&<NewWorkspace created={reconnect}/>}</main>:
       page==='#session'&&selection&&group&&project?<SessionPage workspaceError={pollError} parentNotice={logoutError} dismissParent={()=>setLogoutError('')} retryWorkspace={reconnect} key={selection.id} id={selection.id} user={user} role={group.role} project={project}/>:
-      <main><div className="hero"><small className="eyebrow">TEAM WORKSPACE</small><h1>Projects</h1><p>Choose a repository to start editing or continue an open session.</p></div><Invitations joined={reconnect}/>{!groups.length&&<NewWorkspace created={reconnect}/>}{groups.map(g=><section key={g.id}><h2>{g.name}</h2>
-      {g.role==='ADMIN'?<ConnectRepository group={g} refresh={reconnect}/>:!g.projects.length&&<p>Ask a workspace admin to connect your first repository.</p>}<div className="cards">{g.projects.map(p=><article className="card" key={p.id}>
-      <span className="badge">{opening===p.id?'Starting':p.current?'Session active':p.otherPeople?'In use':'Available'}</span>
-      <h3>{p.name}</h3><p>{p.githubRepoFullName}</p>{p.otherPeople>0&&<p>{people(p.otherPeople)}</p>}
+      <main><div className="row"><div><small className="eyebrow">Workspace overview</small><h1>Projects</h1></div><a href="#demo" className="guide">Try the walkthrough ↗</a></div>
+      <Invitations joined={reconnect}/>{!groups.length?<NewWorkspace created={reconnect}/>:<>
+      <section className="summaryBand"><div><Icon name="projects"/><strong>{all.length}</strong>Connected projects</div>
+      <div><Icon name="activity"/><strong>{live}</strong>Your active sessions</div>
+      <div><Icon name="team"/><strong>{groups.length}</strong>Workspaces</div></section>
+      <div className="toolbar"><input aria-label="Search projects" type="search" placeholder="Search projects or repositories…" value={query} onChange={e=>search(e.target.value)}/>
+      <div className="segments"><button className="quiet" aria-pressed={!active} onClick={()=>filter(false)}>All projects</button><button className="quiet" aria-pressed={active} onClick={()=>filter(true)}>Active ({live})</button></div></div></>}
+      {groups.map(g=><section className={'cluster'+(g.projects.filter(match).length===1?' solo':'')} key={g.id}><div className="row"><h2>{g.name} <span className="pill">{g.role==='ADMIN'?'Developer':'Member'}</span></h2>
+      {g.role==='ADMIN'&&<ConnectRepository group={g} refresh={reconnect}/>}</div>
+      {!g.projects.length?<div className="card"><h3>Your first project starts here</h3><p>{g.role==='ADMIN'?'Save a publishing token in Settings, then connect a trusted GitHub repository.':'Ask a workspace admin to connect a repository.'}</p></div>:!g.projects.some(match)&&<p>No matching projects.</p>}
+      <div className="cards">{g.projects.filter(match).map(p=><article className="card repo" key={p.id}>
+      <div className="row"><span className="tile"><Icon name="folder"/></span><span className={'pill '+(p.current?'running':'')}>{opening===p.id?'Starting':p.current?'Session active':p.otherPeople?'In use':'Available'}</span></div>
+      <h3>{p.name}</h3><a href={'https://github.com/'+p.githubRepoFullName} target="_blank" rel="noreferrer">{p.githubRepoFullName} ↗</a>
+      <div className="metadata"><Icon name="branch"/>{p.defaultBranch} · {p.maxSessionDurationMin} min limit · Port {p.previewPort}</div>
+      {p.otherPeople>0&&<p>{people(p.otherPeople)}</p>}
       {problem?.project===p.id&&<p role="alert">{problem.text}</p>}
-      {p.current?<button onClick={()=>enter(p.current!.id,p.id)}>Open session</button>:
-      <button disabled={!!opening} onClick={()=>void start(p)}>{opening===p.id?'Starting… this can take a minute':problem?.project===p.id?'Retry start':'Edit project →'}</button>}
-      {!!p.recent?.length&&<><h4>Your recent requests</h4>{p.recent.map(r=><p key={r.id}><a href={r.prUrl} target="_blank" rel="noreferrer">#{r.prUrl.split('/').pop()} · {r.outcome==='COMMITTED_TO_MAIN'?'Merged':'View review and feedback'}</a></p>)}</>}</article>)}</div></section>)}</main>}</>;
+      <div className="row">{p.current?<button onClick={()=>enter(p.current!.id,p.id)}>Open session</button>:
+      <button disabled={!!opening} onClick={()=>void start(p)}>{opening===p.id?'Starting sandbox…':problem?.project===p.id?'Retry start':'Edit project →'}</button>}
+      {g.role==='ADMIN'&&<button className="quiet" onClick={()=>configure(p.id)}>Configure</button>}</div>
+      {config===p.id&&<ProjectSettings group={g} project={p} refresh={reconnect} close={()=>configure('')}/>}
+      {!!p.recent?.length&&<div className="recent">{p.recent.map(r=><a key={r.id} href={r.prUrl} target="_blank" rel="noreferrer">#{r.prUrl.split('/').pop()} · {r.outcome==='COMMITTED_TO_MAIN'?'Merged':'Review'} ↗</a>)}</div>}</article>)}</div>
+      <Activity compact group={g}/></section>)}</main>}</div></div>;
 }
 export const people=(n:number)=>n+' other '+(n===1?'person is':'people are')+' working on this project right now.';
 export function App(){
@@ -151,7 +192,7 @@ export function ConnectRepository({group,refresh}:{group:Group;refresh:()=>void}
     }catch(e){fail(friendly(e))}
     finally{setBusy(false)}
   }
-  return <div style={{marginBottom:'1.5rem'}}>
+  return <div className="connectRepo">
     {repos===null?<button disabled={busy} onClick={load}>{busy?'Loading repositories…':'Connect repository'}</button>:
       <section className="card" style={{maxWidth:560}}>
         <h3>Connect a GitHub repository</h3>

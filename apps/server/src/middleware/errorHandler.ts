@@ -26,6 +26,12 @@ export const errorHandler: ErrorRequestHandler = (
     return;
   }
 
+  if (_req.method === "DELETE" && error && typeof error === "object" &&
+      "code" in error && error.code === "P2003") {
+    res.status(409).json({ error: "Deletion blocked. Other records still depend on this item." });
+    return;
+  }
+
   if (error instanceof ZodError) {
     res.status(400).json({ error: "Invalid request data" });
     return;

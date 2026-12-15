@@ -3,10 +3,10 @@ import type { Role, Verdict, ShipMode } from '@vendi/shared';
 export type User = { id:string; email:string };
 export type Org = { id:string; name:string };
 export type State = 'STARTING'|'RUNNING'|'STOPPING'|'COMPLETED'|'ERRORED'|'TIMED_OUT';
-export type Project = { id:string; name:string; githubRepoFullName:string; otherPeople:number; recent?:{id:string,prUrl:string,outcome:string}[]; retries?:{sessionId:string;mode:ShipMode}[]; current:{id:string;status:State}|null };
+export type Project = { id:string; name:string; githubRepoFullName:string; otherPeople:number;defaultBranch?:string;previewPort?:number;maxSessionDurationMin?:number;allowedFilePatterns?:string[];testCommand?:string|null;publisherUserId?:string; recent?:{id:string,prUrl:string,outcome:string}[]; retries?:{sessionId:string;mode:ShipMode}[]; current:{id:string;status:State}|null };
 export type Workspace = {role:Role; projects:Project[]};
 export type Session = {id:string; projectId:string; userId:string; status:State; busy?:boolean; statusText?:string;
-  previewUrl?:string; verdict?:{verdict:Verdict; summary:string; risks:string[]}; outcome?:string; prUrl?:string; errorMessage?:string};
+  branchName?:string;baseSha?:string;expiresAt?:string;idleExpiresAt?:string;totalTokensIn?:number;totalTokensOut?:number;previewUrl?:string; verdict?:{verdict:Verdict; summary:string; risks:string[];filesChanged?:string[];outOfScope?:string[];tests?:string}; outcome?:string; prUrl?:string; errorMessage?:string};
 export type Message = {id:string; role:'USER'|'ASSISTANT'|'SYSTEM'; content:string; createdAt:string};
 const generic = 'Vendi could not complete this request.';
 export class ApiError extends Error {

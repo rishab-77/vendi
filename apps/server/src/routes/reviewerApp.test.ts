@@ -22,7 +22,7 @@ test('review authorization binds the GitHub App grant to this user and session',
   stub(prisma.user,'findUniqueOrThrow',{githubId:'42'});
   stub(prisma.orgMember,'findUnique',{role:'ADMIN'});
   stub(prisma.session,'findFirst',{id:'4',userId:'author',project:{githubRepoFullName:'a/b'},branchName:'edit',prUrl:'https://github.com/a/b/pull/4'});
-  let merged=false,approved=false;
+  let merged=false,approved=false,associated=true;
   Reflect.set(prisma.session,'update',async()=>{merged=true});
   const server=app.listen(0,'127.0.0.1');
   t.after(()=>{server.close()});
@@ -56,12 +56,12 @@ test('review authorization binds the GitHub App grant to this user and session',
       return Response.json(approved?[{state:'APPROVED',user:{id},commit_id:'abc'}]:[]);
     }
     if(path.endsWith('/actions/runs'))return Response.json({workflow_runs:[{
-      path:'.github/workflows/vendi-quality.yml',head_branch:'edit',pull_requests:[{number:4}],
+      path:'.github/workflows/vendi-quality.yml',head_branch:'edit',head_sha:'abc',pull_requests:associated?[{number:4}]:[],
       status:'completed',conclusion:'success'
     }]});
     if(path.endsWith('/merge'))return Response.json({merged:JSON.parse(String(init.body)).sha==='abc',sha:'merged'});
     const repo={full_name:'a/b'};
-    return Response.json({head:{ref:'edit',sha:'abc',repo},base:{ref:'main',repo},user:{id:8},state:'open'});
+    return Response.json({head:{ref:'edit',sha:'abc',repo},base:{ref:'main',repo},user:{id:8},merged,state:merged?'closed':'open'});
   });
   const callback='/auth/reviewer/callback?code=test&state=';
   assert.match((await get(callback+'bad',state)).headers.get('location')!,/review=retry/);
@@ -86,8 +86,16 @@ test('review authorization binds the GitHub App grant to this user and session',
   assert.equal(await act('merge'),409);
   assert.equal(await act('approve','old'),409);
   assert.equal(await act('approve'),204);
+  associated=false;
+  assert.equal(await act('merge'),409);
+  associated=true;
   assert.equal(await act('merge'),204);
   assert.ok(merged);
+  associated=false;
+  const historical=await (await get('/orgs/team/reviews/4',req.headers.cookie)).json();
+  assert.equal(historical.status,'merged');
+  assert.equal(historical.quality,'success');
+  assert.equal(historical.eligible,false);
   t.mock.method(Date,'now',()=>Number.MAX_SAFE_INTEGER);
   assert.equal(reviewerToken(req,getSessionId(session),'42'),undefined);
 });

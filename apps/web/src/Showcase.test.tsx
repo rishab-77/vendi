@@ -11,7 +11,7 @@ afterEach(()=>{
 
 it('opens publicly with evidence and no account requirement',()=>{
   render(<Showcase/>);
-  expect(screen.getByText('See a real pull request ↗').getAttribute('href')).toContain('/pull/1');
+  expect(screen.getByText('See a real pull request ↗').getAttribute('href')).toContain('/pull/4');
   expect(screen.queryByText('Workspace')).toBeNull();
 });
 
@@ -39,5 +39,7 @@ it('edits, compares, requests revisions and approves without a network call',()=
   click('Send for sample review →');
   click('Approve sample');
   expect(screen.getByText('Sample review approved')).toBeTruthy();
+  click('Merge sample into main');
+  expect(screen.getByText(/Sample merged into main/)).toBeTruthy();
   expect(network).not.toHaveBeenCalled();
 });

@@ -2,7 +2,7 @@ import {createRoot} from 'react-dom/client';
 import {Showcase} from './Showcase';
 
 const root = createRoot(document.getElementById('root')!);
-const workspaceRoutes = ['#login','#projects','#session','#reviews','#settings'];
+const workspaceRoutes = ['#login','#projects','#session','#activity','#team','#reviews','#settings'];
 const workspace = workspaceRoutes.includes(location.hash);
 if (workspace) {
   window.addEventListener('hashchange', () => {

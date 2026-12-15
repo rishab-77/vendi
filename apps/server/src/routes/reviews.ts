@@ -14,7 +14,7 @@ reviews.use(requireAuth,requireOrg('ADMIN'));
 reviews.get('/',async (_,res)=>{
   res.json(await prisma.session.findMany({
     where:{project:{orgId:res.locals.orgId},prUrl:{not:null}},
-    select:{id:true,prUrl:true,outcome:true,user:{select:{email:true}},project:{select:{name:true}}},
+    select:{id:true,startedAt:true,prUrl:true,outcome:true,user:{select:{email:true}},project:{select:{name:true}}},
     orderBy:{startedAt:'desc'}
   }));
 });
@@ -46,13 +46,16 @@ async function handle(req:import('express').Request,res:import('express').Respon
       api.actions.listWorkflowRunsForRepo({owner,repo,head_sha:sha,event:'pull_request',per_page:100})
     ]);
     if(account.githubId && account.githubId!==String(me.id))throw new HttpError(403,'Reviewer identity does not match your Vendi account.');
-    const run=runs.workflow_runs.find(r=>r.path==='.github/workflows/vendi-quality.yml'&&r.head_branch===p.head.ref&&r.pull_requests?.some(q=>q.number===pull_number));
-    const quality=run?.status==='completed'?run.conclusion:'pending';
+    // GitHub can drop PR associations after merge. Historical results are display-only.
+    const candidates=runs.workflow_runs.filter(r=>r.path==='.github/workflows/vendi-quality.yml'&&r.head_branch===p.head.ref);
+    const run=candidates.find(r=>r.pull_requests?.some(q=>q.number===pull_number)) ??
+      (p.merged ? candidates.find(r=>r.head_sha===sha&&!r.pull_requests?.length) : undefined);
+    const quality=run?.status==='completed'?run.conclusion:!run&&p.merged?'unavailable':'pending';
     const vote=votes.filter(v=>v.user?.id===me.id&&['APPROVED','CHANGES_REQUESTED','DISMISSED'].includes(v.state)).at(-1);
     const approved=vote?.state==='APPROVED'&&vote.commit_id===sha;
     const eligible=p.state==='open'&&!p.draft&&s.userId!==userId&&p.user?.id!==me.id;
     if(req.method==='GET'){
-      res.json({title:p.title,sha,quality,approved,eligible,status:p.merged?'merged':p.state,check:run?.html_url,files:files.map(f=>({name:f.filename,patch:f.patch}))});
+      res.json({title:p.title,branch:p.head.ref,author:p.user?.login,mergedBy:p.merged_by?.login,mergedAt:p.merged_at,additions:p.additions,deletions:p.deletions,sha,quality,approved,eligible,status:p.merged?'merged':p.state,check:run?.html_url,files:files.map(f=>({name:f.filename,patch:f.patch}))});
       return;
     }
     const body=z.object({sha:z.string(),action:z.enum(['approve','changes','merge']),note:z.string().trim().max(5000)}).parse(req.body);

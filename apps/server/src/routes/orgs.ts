@@ -108,7 +108,7 @@ orgRouter.get("/:orgId/workspace", requireOrg("MEMBER"), async (_req, res) => {
   const membership = await prisma.orgMember.findUniqueOrThrow({where:{userId_orgId:{userId,orgId}},select:{role:true}});
   const rows = await prisma.project.findMany({
     where:{orgId}, orderBy:{name:"asc"},
-    select:{id:true,name:true,githubRepoFullName:true, sessions:{
+    select:{id:true,name:true,githubRepoFullName:true,defaultBranch:true,previewPort:true,maxSessionDurationMin:true,allowedFilePatterns:true,testCommand:true,publisherUserId:true, sessions:{
       where:{status:{in:["STARTING","RUNNING","STOPPING"]}},orderBy:{startedAt:"desc"},
       select:{id:true,userId:true,status:true,outcome:true,publishState:true,expiresAt:true,idleExpiresAt:true}
     }}
@@ -127,4 +127,19 @@ orgRouter.get("/:orgId/workspace", requireOrg("MEMBER"), async (_req, res) => {
     });
     return {...project, recent:recent.filter(r=>r.projectId===project.id).slice(0,3), retries, otherPeople:others.size, current:own ? {id:own.id,status:own.status} : null};
   })});
+});
+
+
+orgRouter.get('/:orgId/activity',requireOrg('MEMBER'),async (_req,res)=>{
+  const orgId=res.locals.orgId;
+  const viewer=res.locals.user.id;
+  const membership=await prisma.orgMember.findUniqueOrThrow({where:{userId_orgId:{userId:viewer,orgId}},select:{role:true}});
+  const rows=await prisma.session.findMany({
+    where:{project:{orgId},...(membership.role==='ADMIN'?{}:{userId:viewer})},
+    orderBy:{startedAt:'desc'},take:50,
+    select:{id:true,startedAt:true,status:true,outcome:true,prUrl:true,branchName:true,endedAt:true,
+      expiresAt:true,idleExpiresAt:true,user:{select:{email:true}},project:{select:{name:true}},_count:{select:{messages:true}}}
+  });
+  res.json(rows.map(({expiresAt,idleExpiresAt,...r})=>({...r,status:
+    ['STARTING','RUNNING'].includes(r.status)&&[expiresAt,idleExpiresAt].some(d=>d&&d.getTime()<=Date.now())?'TIMED_OUT':r.status})));
 });

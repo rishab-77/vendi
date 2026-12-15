@@ -32,3 +32,16 @@ it('offers the GitHub App when reviewer authorization is missing',async()=>{
   expect(screen.getByText(/Full review on GitHub/)).toBeTruthy();
  }finally{cleanup();vi.unstubAllGlobals()}
 });
+
+it('opens a single merged PR with a final result and no review actions',async()=>{
+ vi.stubGlobal('fetch',async(path:string)=>Response.json(path.endsWith('/reviews')?
+ [{id:'s',prUrl:'https://github.com/example/demo/pull/4',user:{email:'member@example.test'},project:{name:'Demo'}}]:
+ {title:'Change heading',sha:'abcdef123',status:'merged',mergedBy:'sam',quality:'success',approved:true,eligible:false,files:[]}));
+ try{
+  render(<Reviews org="team"/>);
+  await screen.findByText(/Successfully merged into main/);
+  expect(screen.getByText('SonarQube · success')).toBeTruthy();
+  expect(screen.queryByText('Merge into main')).toBeNull();
+  expect(screen.queryByText(/different reviewer/)).toBeNull();
+ }finally{cleanup();vi.unstubAllGlobals()}
+});

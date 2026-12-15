@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 530">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#8bb9d6"/><stop offset=".4" stop-color="#ffd29f"/><stop offset=".7" stop-color="#fb9977"/></linearGradient>
+<linearGradient id="lake" x2=".2" y2="1"><stop stop-color="#ffc897"/><stop offset=".4" stop-color="#46a9b1"/><stop offset="1" stop-color="#094156"/></linearGradient>
+<linearGradient id="shadow" x2=".1" y2="1"><stop stop-color="#122139" stop-opacity="0"/><stop offset="1" stop-color="#07192d" stop-opacity=".94"/></linearGradient>
+<path id="pine" d="M0 0l-5 18 3-1-8 14 6-2-9 14 7-2-10 18 12-4-1 8h8v-8l13 3-10-16 7 2-9-16 6 2-8-14 4 2z"/>
+<g id="wood"><use href="#pine" transform="translate(0 9) scale(.8)"/><use href="#pine" x="16"/><use href="#pine" transform="translate(33 21) scale(.7)"/><use href="#pine" transform="translate(49 -8) scale(1.2)"/><use href="#pine" x="70" y="3"/></g>
+<g id="grove"><use href="#wood"/><use href="#wood" x="76" y="-5"/><use href="#wood" x="151" y="7"/><use href="#wood" x="226"/></g>
+<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".65" numOctaves="3" stitchTiles="stitch"/></filter>
+</defs>
+<path fill="url(#sky)" d="M0 0h800v530H0z"/>
+<circle fill="#fff4c2" cx="578" cy="166" r="73"/>
+<path fill="#fff0c7" opacity=".65" d="M0 103l81-5 18-8 56-3 19 10 75 4-249 9zm400 65 83-6 32-10 51 7 81-3 66 6-97 4zm216-76 51-5 15-11 43 2 24 9 51-2v7z"/>
+<path fill="#ad7d8c" d="M0 230 96 151l24 12 52-37 136 85 75-61 58 51 41-20 103 66 85-100 42 34 88-45v198H0z"/>
+<path fill="#feae82" d="M379 154l-17 44 28-18 16 16-23-46zm294-5-63 88 71-48-7-13 20 4z"/>
+<path fill="#545b84" d="M0 188 63 132l46 41 39-23 20-31 11 7 44-62 24 35 17 3 31 46 11-6 49 48 25 9 36 37 42-23 117 88H0z"/>
+<path fill="#ffbd88" d="M223 64l24 35 17 3 31 46 11-6 49 48 25 9 36 37-79-38 17 24-75-54-17-39-6 28-27-37-32 40 21-66-48 66 11-34z"/>
+<path fill="#ffeed6" d="M147 153l21-34 11 7 44-62 24 35 17 3 24 35-37-27-1 15-24-37-13 21 7-24-25 40-12 6-8 18-4-15z"/>
+<path fill="#363e63" d="M0 173 87 224l42-29 59 24 36-50-20 63 42-28 37 28 42 4 95 65H0z"/>
+<path fill="#4c6380" d="M800 146 732 164 697 202 662 193 625 238 597 221 537 268 490 283 467 311 800 338z"/>
+<path fill="#294962" d="M800 192 710 240 637 246 530 304 800 327zM0 190 152 233 210 261 334 278 439 306H0z"/>
+<path fill="url(#lake)" d="M0 298h800v232H0z"/>
+<path fill="#fff1b3" opacity=".68" d="M415 302h143l-60 5h-48zm15 12h159l-90 5zm60 14h118l-58 4zm-85 20h168l-129 4zm137 9h60l-50 4zm-34 16h98l-45 4z"/>
+<g fill="#203c51"><use href="#grove" transform="translate(600 270) scale(.65)"/><use href="#grove" transform="translate(164 257) scale(.7)"/><path d="M0 238 272 280l107 23-84 7 111 22L0 372zM800 257l-178 34-65 21 94 3-34 11 183 7z"/></g>
+<g fill="#132d40"><use href="#grove" transform="translate(0 180) rotate(16) scale(1.8)"/><use href="#grove" transform="translate(644 277) rotate(-20) scale(1.2)"/><path d="M0 282 231 320l85 52 165 65 149-43 170-105v241H0z"/></g>
+<g fill="#0b2333"><use href="#wood" transform="translate(679 171) scale(2.9)"/><use href="#wood" transform="translate(-20 130) scale(3.2)"/></g>
+<path fill="none" stroke="#303352" stroke-width="2.5" stroke-linecap="round" d="M451 100q13 1 16 9 6-9 16-11m-50 28q8 1 10 6 4-6 11-7m33-46q6 0 10 5 3-6 10-7"/>
+<path fill="url(#shadow)" d="M0 275h800v255H0z"/>
+<path filter="url(#grain)" opacity=".1" d="M0 0h800v530H0z"/>
+</svg>

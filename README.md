@@ -4,6 +4,19 @@
 
 Vendi lets teammates describe a website change, preview it on desktop or mobile, and send a pull request for developer review. The public demo uses a sample site and simulated reviews. It needs no GitHub account and makes no repository changes.
 
+## Try the workflow in one minute
+
+Open the [public demo](https://vendi-bice.vercel.app/#demo), apply a headline and compare the original with the edited mobile preview. Add the saved FAQ, send the sample for review and inspect the diff. Request a revision or approve and simulate a merge. For a real example, see [PR #4 and its review history](https://github.com/rishab-77/vendi-test-app/pull/4).
+
+| Workspace view | What you can do |
+| --- | --- |
+| Projects | Filter connected repositories, resume a sandbox or configure editable paths, test commands, runtime settings and session limits. Saving configuration makes the current admin the publisher. |
+| Editing session | Compare desktop and mobile layouts, inspect changed files, test results, risks, token counts and the session deadline. |
+| Activity | Filter the latest 50 sessions per workspace and see starts over 14 days within that sample. Members see their own sessions. Admins see team activity. |
+| Review queue | Inspect files, approval and quality status. Merged reviews show the recorded outcome. Only eligible open requests offer a merge action. |
+| Team | Manage invitations, inspect roles and administer the workspace. |
+| Settings | Manage credentials and check service health. |
+
 ## From a request to a merge
 
 1. **Set up a team.** Sign in with GitHub, create a workspace and invite teammates by verified primary email. Members can request changes. Developers have the workspace admin role, which also includes project and team management. Invitations expire after seven days. Workspace membership and GitHub repository access are managed separately.
@@ -128,12 +141,12 @@ npm run build -w @vendi/web
 | 4 · Session lifecycle | Added membership checks, sandbox allocation, per-session branches, preview readiness, concurrent-session notices, deadlines and cleanup. A fake provider made failure paths testable. | The same fixture failed `npm ci` on both 1 GB and 4 GB templates. Installing Node and its bundled npm together in a clean directory fixed the probe at 1 GB. The normal session path now installs from the repository lockfile. |
 | 5 · Editing agent | Moved the Gemini tool loop onto the server. Added guarded file tools, approved commands, bounded turns, message persistence, token accounting and independent review. | The critic blamed a second request for the first turn’s heading edit. A per-turn starting tree gives it the right diff. Structured diagnostics separated intermittent Gemini 503s from verifier failures. The precise cause of the upstream 503 remained unconfirmed. |
 | 6 · Browser previews | Added an external preview probe, frontend/backend startup settings, origin wiring, activity-based timeout renewal and a full-stack fixture. | A dev server can answer inside a sandbox while rejecting its public host. Checking the browser-facing URL catches host blocks. The frontend needs its backend URL before Vite starts. |
-| 7 · Publish and discard | Reverify the whole session, enforce the requester's role, check staged paths, transfer the reviewed commit and open a PR using the publisher admin’s token. Main mode requests a squash merge. | An untracked runtime env file could enter a commit. The sandbox excludes it locally and checks paths at publish time. A push can succeed before PR creation fails, so Vendi saves publication progress and can resume the same operation. |
+| 7 · Publish and discard | Reverify the whole session, enforce the requester's role, check staged paths, transfer the reviewed commit and open a PR using the publisher admin’s token. Direct publication to main is blocked. | An untracked runtime env file could enter a commit. The sandbox excludes it locally and checks paths at publish time. A push can succeed before PR creation fails, so Vendi saves publication progress and can resume the same operation. |
 | 8 · Web UI and live demo | Built development login, project cards, admin settings, chat beside the preview, verdicts and confirmed publish/discard actions. Vite proxies the API, and the UI imports the shared publish policy. | Running the root seed command from the server workspace failed. Later a GitHub 403 interrupted publication after push, and the retry button was disabled in `STOPPING`. Checking the publisher token’s PR permissions and allowing the original requester to resume the same mode completed the flow. |
 
 **Verified live:** A member made two edits through the UI, received a ready verdict and opened [the demonstration PR](https://github.com/rishab-77/vendi-test-app/pull/1). Its single-file diff contains both requested changes.
 
-**Remaining live sign-offs:** confirm the demo sandboxes stopped in E2B, exercise the separate reviewer flow on a test repository, run the full-stack and blocked-host fixtures, and keep an active session open past 30 minutes. Automated coverage and live results are tracked separately.
+**Remaining live sign-offs:** confirm the demo sandboxes stopped in E2B, run the full-stack and blocked-host fixtures, and keep an active session open past 30 minutes. Automated coverage and live results are tracked separately.
 
 ## Session previews and publishing
 
